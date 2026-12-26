@@ -112,3 +112,10 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
 - **Écarté** : appels REST écrits à la main.
 - **Raison** : bibliothèque officielle (connexion, renouvellement de session), sans alourdir l'ouverture
   de l'appli.
+
+## S-D6 · Droits des tables accordés explicitement
+- **Décision** : une migration accorde les droits (GRANT) sur `islands`, `agent_actions` et `agent_keys` à
+  l'appli connectée (`authenticated`, au plus juste) et à la fonction de l'agent (`service_role`).
+- **Écarté** : compter sur les droits par défaut de Supabase.
+- **Raison** : ce projet n'en donne aucun sur les nouvelles tables ; le premier essai de Dot a échoué
+  avec « permission denied for table islands ». RLS reste ce qui isole chaque compte.
