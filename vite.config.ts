@@ -35,10 +35,15 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
   ],
+  build: {
+    // Three.js pèse à lui seul environ 700 ko : l'appli entière tient en un fichier mis en cache par le service worker.
+    chunkSizeWarningLimit: 1400,
+  },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
     environment: 'node',
