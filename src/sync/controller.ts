@@ -25,6 +25,8 @@ export function startSync(deps: SyncDeps, options: ControllerOptions = {}): Sync
   let running: Promise<SyncOutcome> | null = null
   let again = false
   let selfSaving = false
+  // Dernière île écrite par la synchro : quand l'interface la sauvegarde à son tour, rien n'a changé.
+  let lastSynced: unknown = null
   let timer: ReturnType<typeof setTimeout> | undefined
 
   // Les sauvegardes faites par la synchro elle-même sont repérées (l'abonnement est appelé pendant save).
@@ -35,6 +37,7 @@ export function startSync(deps: SyncDeps, options: ControllerOptions = {}): Sync
       subscribe: (listener) => deps.store.subscribe(listener),
       save(data) {
         selfSaving = true
+        lastSynced = data
         try {
           deps.store.save(data)
         } finally {
@@ -64,8 +67,8 @@ export function startSync(deps: SyncDeps, options: ControllerOptions = {}): Sync
     return running
   }
 
-  const unsubscribe = deps.store.subscribe(() => {
-    if (selfSaving) return
+  const unsubscribe = deps.store.subscribe((data) => {
+    if (selfSaving || data === lastSynced) return
     deps.state.save({ ...deps.state.load(), dirty: true })
     clearTimeout(timer)
     timer = setTimeout(() => void run(), delay)

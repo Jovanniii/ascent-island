@@ -11,6 +11,7 @@ import {
 } from '../../sync/cloud.ts'
 import { agentServerUrl } from '../../sync/config.ts'
 import { syncController } from '../../sync/index.ts'
+import { useApi } from '../context.ts'
 import type { SyncOutcome } from '../../sync/syncIsland.ts'
 
 const dateTime = (iso: string) =>
@@ -28,6 +29,19 @@ function describe(outcome: SyncOutcome | null): string {
 
 /** Réglages « Compte et Dot » : connexion, synchro et accès de l'agent IA. */
 export function SyncSettings() {
+  const { demo } = useApi()
+  if (demo) {
+    return (
+      <section className="sync-settings" aria-label="Compte et Dot">
+        <div className="sec">Compte et Dot</div>
+        <p className="lead">L'île de démonstration reste sur cet appareil : elle n'est jamais envoyée en ligne.</p>
+      </section>
+    )
+  }
+  return <AccountAndAgent />
+}
+
+function AccountAndAgent() {
   const [email, setEmail] = useState<string | null | undefined>(undefined)
   const [outcome, setOutcome] = useState<SyncOutcome | null>(() => syncController()?.last() ?? null)
   const [error, setError] = useState<string | null>(null)
@@ -55,25 +69,29 @@ export function SyncSettings() {
     }
   }
 
-  if (email === undefined) return <section className="sync-settings" aria-busy="true"><h2>Compte et Dot</h2></section>
+  if (email === undefined) {
+    return (
+      <section className="sync-settings" aria-busy="true" aria-label="Compte et Dot">
+        <div className="sec">Compte et Dot</div>
+      </section>
+    )
+  }
 
   return (
-    <section className="sync-settings" aria-labelledby="sync-title">
-      <h2 id="sync-title">Compte et Dot</h2>
+    <section className="sync-settings" aria-label="Compte et Dot">
+      <div className="sec">Compte et Dot</div>
       {email ? (
         <>
-          <p>
+          <p className="lead">
             Connecté : <strong>{email}</strong>
           </p>
-          <p role="status">{describe(outcome)}</p>
-          <div className="sync-row">
-            <button type="button" disabled={busy} onClick={() => void act(async () => void (await syncController()?.sync()))}>
-              Synchroniser
-            </button>
-            <button type="button" disabled={busy} onClick={() => void act(async () => { await signOut(); setEmail(null) })}>
-              Se déconnecter
-            </button>
-          </div>
+          <p className="lead" role="status">{describe(outcome)}</p>
+          <button className="row" type="button" disabled={busy} onClick={() => void act(async () => void (await syncController()?.sync()))}>
+            <div><b>Synchroniser</b><span>Envoie ton île et récupère ce que Dot a noté</span></div><strong>⟳</strong>
+          </button>
+          <button className="row" type="button" disabled={busy} onClick={() => void act(async () => { await signOut(); setEmail(null) })}>
+            <div><b>Se déconnecter</b><span>Ton île reste sur ce téléphone</span></div><strong>›</strong>
+          </button>
           <AgentAccess />
         </>
       ) : (
@@ -92,7 +110,7 @@ export function SyncSettings() {
           }
         />
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="lead" role="alert">{error}</p>}
     </section>
   )
 }
@@ -106,20 +124,21 @@ function SignInForm({ busy, onSubmit }: { busy: boolean; onSubmit: (email: strin
   }
   return (
     <form onSubmit={submit(false)}>
-      <p>Ton île vit sur ce téléphone. Avec un compte, elle est aussi sauvegardée en ligne et ton agent Dot peut la lire.</p>
-      <label>
-        E-mail
-        <input type="email" autoComplete="email" required value={mail} onChange={(e) => setMail(e.target.value)} />
-      </label>
-      <label>
-        Mot de passe
-        <input type="password" autoComplete="current-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
-      </label>
-      <div className="sync-row">
-        <button type="submit" disabled={busy}>Se connecter</button>
-        <button type="button" disabled={busy || !mail || password.length < 8} onClick={() => submit(true)()}>
+      <p className="lead">Ton île vit sur ce téléphone. Avec un compte, elle est aussi sauvegardée en ligne et ton agent Dot peut la lire.</p>
+      <div className="field">
+        <label htmlFor="sync-mail">E-mail</label>
+        <input id="sync-mail" type="email" autoComplete="email" required value={mail} onChange={(e) => setMail(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="sync-password">Mot de passe</label>
+        <input id="sync-password" type="password" autoComplete="current-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <small>8 caractères au moins.</small>
+      </div>
+      <div className="actions">
+        <button className="btn" type="button" disabled={busy || !mail || password.length < 8} onClick={() => submit(true)()}>
           Créer mon compte
         </button>
+        <button className="btn primary" type="submit" disabled={busy}>Se connecter</button>
       </div>
     </form>
   )
@@ -158,32 +177,40 @@ function AgentAccess() {
 
   return (
     <div className="agent-access">
-      <h3>Ton agent Dot</h3>
       {url ? (
         <>
-          <p>Voici l'adresse secrète de ton île pour Dot. Elle ne s'affichera qu'une fois : garde-la pour toi.</p>
-          <p className="agent-url"><code>{url}</code></p>
-          <button type="button" onClick={() => void copy()}>{copied ? 'Copiée' : "Copier l'adresse"}</button>
-          <ol>
+          <p className="lead">Voici l'adresse secrète de ton île pour Dot. Elle ne s'affichera qu'une fois : garde-la pour toi.</p>
+          <p className="lead agent-url"><code>{url}</code></p>
+          <button className="row can" type="button" onClick={() => void copy()}>
+            <div><b>{copied ? 'Adresse copiée' : "Copier l'adresse"}</b><span>À coller dans ChatGPT</span></div><strong>⧉</strong>
+          </button>
+          <ol className="lead">
             <li>Dans ChatGPT (sur le web) : Réglages, Applis, Paramètres avancés, active le mode développeur.</li>
             <li>Crée une appli : nom « Ascent », colle l'adresse, authentification « Aucune ».</li>
             <li>Dans une discussion avec Dot, ajoute l'appli Ascent et demande-lui : « Lis mon île ».</li>
           </ol>
         </>
       ) : status ? (
-        <p>
+        <p className="lead">
           Dot a une adresse depuis le {dateTime(status.createdAt)}
           {status.lastUsedAt ? `, dernière visite le ${dateTime(status.lastUsedAt)}.` : ", mais ne l'a pas encore utilisée."}
         </p>
       ) : status === null ? (
-        <p>Donne à Dot l'accès à ton île : il pourra la lire, cocher tes habitudes, ajouter des tâches et écrire les histoires des habitants.</p>
+        <p className="lead">Donne à Dot l'accès à ton île : il pourra la lire, cocher tes habitudes, ajouter des tâches et écrire les histoires des habitants.</p>
       ) : null}
-      <div className="sync-row">
-        <button type="button" onClick={() => void create()}>{status ? 'Nouvelle adresse' : 'Connecter Dot'}</button>
-        {status && <button type="button" onClick={() => void revoke()}>Couper l'accès</button>}
-      </div>
-      {status && !url && <p className="meta">Une nouvelle adresse remplace l'ancienne, qui cesse de marcher.</p>}
-      {error && <p role="alert">{error}</p>}
+      <button className={status ? 'row' : 'row can'} type="button" onClick={() => void create()}>
+        <div>
+          <b>{status ? 'Nouvelle adresse pour Dot' : 'Connecter Dot'}</b>
+          <span>{status ? "Remplace l'ancienne, qui cesse de marcher" : 'Une adresse secrète à coller dans ChatGPT'}</span>
+        </div>
+        <strong>›</strong>
+      </button>
+      {status && (
+        <button className="row" type="button" onClick={() => void revoke()}>
+          <div><b>Couper l'accès de Dot</b><span>Il ne pourra plus lire ni écrire ton île</span></div><strong>✕</strong>
+        </button>
+      )}
+      {error && <p className="lead" role="alert">{error}</p>}
     </div>
   )
 }

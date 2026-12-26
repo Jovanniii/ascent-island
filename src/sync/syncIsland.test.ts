@@ -139,7 +139,8 @@ describe('syncNow', () => {
     const local = island()
     const store = memoryStore(local)
     const cloud = fakeCloud({ data: local, revision: 2 }, { actions: [action('a1'), action('a2')] })
-    expect(await syncNow(deps(store, cloud, memoryState({ revision: 2, dirty: false })))).toEqual({ status: 'synced', applied: 2, refused: 0 })
+    const outcome = await syncNow(deps(store, cloud, memoryState({ revision: 2, dirty: false })))
+    expect(outcome).toMatchObject({ status: 'synced', applied: 2, refused: 0, data: { bank: 2 } })
     expect(store.load()?.bank).toBe(2)
     expect(cloud.remote).toMatchObject({ revision: 3, data: { bank: 2 } })
     expect(cloud.marked).toEqual(['a1', 'a2'])
@@ -188,8 +189,11 @@ describe('startSync', () => {
     const controller = startSync(deps(store, cloud, state), { delayMs: 1000 })
     controller.onChange((o) => seen.push(o.status))
     await vi.runAllTimersAsync()
-    expect(controller.last()).toEqual({ status: 'synced', applied: 1, refused: 0 })
-    // La sauvegarde faite par la synchro ne marque pas l'île comme modifiée.
+    const first = controller.last()
+    expect(first).toMatchObject({ status: 'synced', applied: 1, refused: 0 })
+    // La sauvegarde faite par la synchro ne marque pas l'île comme modifiée, ni l'interface qui la ressauvegarde.
+    expect(state.load().dirty).toBe(false)
+    if (first?.status === 'synced' && first.data) store.save(first.data)
     expect(state.load().dirty).toBe(false)
 
     store.save(island({ bank: 10 }))

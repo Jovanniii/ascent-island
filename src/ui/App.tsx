@@ -10,11 +10,13 @@ import { BottomBar, Hud } from './Hud.tsx'
 import { IslandCanvas } from './IslandCanvas.tsx'
 import { Sheet } from './Sheets.tsx'
 import { useIsland } from './useIsland.ts'
+import { useSyncBridge } from './sync/index.ts'
 import * as A from '../engine/actions.ts'
 
 /** L'appli : l'île en 3D, le tableau de bord par-dessus, les feuilles qui glissent du bas. */
 export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
   const { data, act, replace } = useIsland(store, demo)
+  useSyncBridge(store, demo, replace)
   const sceneRef = useRef<IslandScene | null>(null)
   const [sheet, setSheet] = useState<SheetState | null>(null)
   const [toast, setToast] = useState<(Toast & { key: number }) | null>(null)

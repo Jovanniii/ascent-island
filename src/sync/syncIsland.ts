@@ -24,7 +24,8 @@ export interface SyncStateStore {
 
 export type SyncOutcome =
   | { status: 'signed-out' }
-  | { status: 'synced'; applied: number; refused: number }
+  /** `data` : la nouvelle île, quand la synchro l'a changée (à afficher). */
+  | { status: 'synced'; applied: number; refused: number; data?: AppData }
   | { status: 'error'; message: string }
 
 export interface SyncDeps {
@@ -75,7 +76,8 @@ export async function syncNow(deps: SyncDeps): Promise<SyncOutcome> {
       if (changedLocally) store.save(next)
       if (results.length) await cloud.markApplied(results)
       const applied = results.filter((r) => r.result === 'ok').length
-      return { status: 'synced', applied, refused: results.length - applied }
+      const outcome: SyncOutcome = { status: 'synced', applied, refused: results.length - applied }
+      return changedLocally ? { ...outcome, data: next } : outcome
     }
     return { status: 'error', message: 'Trop de conflits, nouvel essai plus tard.' }
   } catch (error) {
