@@ -176,3 +176,10 @@ a.row{color:inherit;text-decoration:none}
 .toast button{margin-left:10px;font:800 14px Nunito,sans-serif;color:#7a3cff;text-decoration:underline;pointer-events:auto;min-height:32px}
 .toast.on{pointer-events:auto}
 #root{width:100%;display:flex;justify-content:center}
+
+/* Compte et Dot */
+.sync-settings .field input[type=email],.sync-settings .field input[type=password]{font:700 16px Nunito,sans-serif;min-height:48px;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;padding:0 14px}
+.sync-settings .row{margin-bottom:6px}
+.sync-settings .row:disabled{opacity:.5}
+.sync-settings ol.lead{padding-left:20px}
+.agent-url code{display:block;word-break:break-all;font-size:12px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.25);user-select:all}

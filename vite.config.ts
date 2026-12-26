@@ -50,7 +50,12 @@ export default defineConfig({
     restoreMocks: true,
     coverage: {
       // La couverture vise la logique métier, qui doit rester entièrement testée.
-      include: ['src/engine/**'],
+      include: [
+        'src/engine/**',
+        // Synchro : la logique pure (fusion, actions de l'agent, orchestration) et le protocole de l'agent.
+        'src/sync/{merge,applyActions,syncIsland,controller}.ts',
+        'supabase/functions/_shared/**',
+      ],
       exclude: ['**/*.test.ts', '**/index.ts'],
       thresholds: { lines: 95, branches: 85 },
     },

@@ -72,3 +72,43 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
   ouvre une île de démonstration rangée sous une autre clé, avec des boutons pour faire passer le temps.
 - **Écarté** : Google Fonts (réseau, vie privée) ; des données de démonstration dans la vraie île.
 - **Raison** : l'appli doit marcher hors ligne, et Victor doit pouvoir montrer l'île sans toucher à la sienne.
+
+## S-D1 · L'appli est la seule à écrire l'île ; l'agent dépose des actions
+- **Décision** : l'île (AppData) est envoyée telle quelle dans une table `islands` (un document jsonb par
+  compte). L'agent IA lit cet instantané et dépose ses écritures dans `agent_actions` (cocher une habitude,
+  ajouter ou finir une tâche, franchir une étape, écrire une histoire). L'appli les applique avec les
+  fonctions du moteur à la synchro suivante, puis les marque appliquées ou refusées.
+- **Écarté** : des tables relationnelles par entité que l'agent modifierait directement (comme
+  prochain-depart) ; l'agent qui modifie le document jsonb.
+- **Raison** : la vie de l'île (forme, morts, chronique) est calculée par le moteur côté appli. Si l'agent
+  écrivait directement, il faudrait dupliquer ces règles côté serveur ou risquer une île incohérente. Le
+  prix : une action de l'agent n'apparaît qu'à la prochaine ouverture de l'appli.
+
+## S-D2 · Accès de l'agent par une adresse secrète (serveur MCP)
+- **Décision** : une fonction Supabase `agent` sert un serveur MCP. Son adresse se termine par une clé de
+  48 caractères créée depuis l'appli ; seule son empreinte SHA-256 est gardée en base. Une nouvelle clé
+  remplace l'ancienne ; « Couper l'accès » la supprime.
+- **Écarté** : OAuth (plus lourd à mettre en place, pour un seul utilisateur) ; une clé gardée en clair
+  (prochain-depart).
+- **Raison** : ChatGPT (mode développeur) accepte un serveur MCP « sans authentification » ; c'est déjà
+  le principe qui marche pour prochain-depart.
+
+## S-D3 · Compte par e-mail et mot de passe
+- **Décision** : connexion Supabase Auth par e-mail et mot de passe, saisis dans l'appli.
+- **Écarté** : lien magique par e-mail.
+- **Raison** : sur iPhone, une appli installée sur l'écran d'accueil ne reçoit pas le lien magique (il
+  s'ouvre dans Safari, qui a sa propre session).
+
+## S-D4 · Fusion par entité entre deux appareils
+- **Décision** : à chaque envoi, un compteur `revision` sert de verrou. Si un autre appareil a envoyé
+  entre-temps et que l'île locale a aussi changé, les deux sont fusionnées : chaque habitude, objectif ou
+  tâche garde sa version la plus récente (`updatedAt`), la chronique et les journées sont réunies, le reste
+  suit l'appareil qui a vécu le plus de jours.
+- **Écarté** : « le dernier qui écrit gagne » sur tout le document.
+- **Raison** : Victor utilise surtout son téléphone ; la fusion évite de perdre une coche faite ailleurs.
+
+## S-D5 · Client Supabase chargé à la demande
+- **Décision** : `@supabase/supabase-js` n'est importé qu'à la première synchro (import dynamique).
+- **Écarté** : appels REST écrits à la main.
+- **Raison** : bibliothèque officielle (connexion, renouvellement de session), sans alourdir l'ouverture
+  de l'appli.
