@@ -41,7 +41,7 @@ function render(s: SheetState): { title: string; body: ReactNode } {
     case 'goalForm': return { title: s.id ? "Modifier l'objectif" : 'Nouvel objectif', body: <GoalForm id={s.id} /> }
     case 'taskForm': return { title: s.id ? 'Modifier la tâche' : 'Nouvelle tâche', body: <TaskForm id={s.id} /> }
     case 'people': return { title: 'Les habitants', body: <People /> }
-    case 'chronicle': return { title: "Chronique de l'île", body: <Chronicle /> }
+    case 'chronicle': return { title: "Chronique de l'île", body: <Chronicle since={s.since ?? 0} /> }
     case 'refuge': return { title: 'Le refuge des souvenirs', body: <Refuge /> }
     case 'flame': return { title: 'Ta flamme', body: <Flame /> }
     case 'day': return { title: 'Ta journée', body: <Day /> }
@@ -163,10 +163,10 @@ function News({ e, withDate = false, big = false }: { e: ChronicleEvent; withDat
   return <div className={`news ${big ? 'big ' : ''}${storyTone(e)}`}>{withDate && <em>{shortDate(e.date)}</em>}{text}</div>
 }
 
-function Chronicle() {
+function Chronicle({ since }: { since: number }) {
   const api = useApi()
   const { data } = api
-  const seen = data.chronicleSeen
+  const seen = since
   const fresh = data.chronicle.slice(seen).filter((e) => ['death', 'level', 'goal', 'revive', 'fest', 'upgrade', 'arrival'].includes(e.kind))
   const days = [...new Set(data.chronicle.map((e) => e.date))].sort().reverse().slice(0, 30)
   const label = (d: string) => (d === data.today ? "Aujourd'hui" : d === addDays(data.today, -1) ? 'Hier' : longDate(d))
@@ -206,7 +206,8 @@ function DemoTime() {
       d = endDayDemo(d)
     }
     const deaths = d.habits.filter((h) => h.dead).length - before
-    api.replace({ ...d, chronicleSeen: n0 })
+    api.replace(d)
+    api.open({ kind: 'chronicle', since: n0 })
     api.toast({ text: deaths ? `${deaths > 1 ? 'Des habitants ont' : 'Un habitant a'} disparu… La chronique raconte tout.` : `${n > 1 ? `${n} jours ont passé` : 'Un jour a passé'}. Voici la chronique.`, ms: 3400 })
   }
   return (

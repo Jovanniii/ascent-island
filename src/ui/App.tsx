@@ -28,8 +28,13 @@ export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
   }, [])
 
   const open = useCallback((s: SheetState) => {
+    if (s.kind === 'chronicle') {
+      // On retient ce qui était déjà lu, pour mettre en avant les nouvelles, puis tout passe en lu.
+      const { before } = act((d) => A.markChronicleSeen(d))
+      setSheet({ kind: 'chronicle', since: s.since ?? before.chronicleSeen })
+      return
+    }
     setSheet(s)
-    if (s.kind === 'chronicle') act((d) => A.markChronicleSeen(d))
   }, [act])
 
   const api: IslandApi = useMemo(() => ({

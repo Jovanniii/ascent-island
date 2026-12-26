@@ -10,7 +10,8 @@ export type SheetState =
   | { kind: 'habitForm'; id?: string }
   | { kind: 'goalForm'; id?: string }
   | { kind: 'taskForm'; id?: string }
-  | { kind: 'people' | 'chronicle' | 'refuge' | 'flame' | 'day' | 'shop' | 'bonus' | 'tasks' }
+  | { kind: 'chronicle'; since?: number }
+  | { kind: 'people' | 'refuge' | 'flame' | 'day' | 'shop' | 'bonus' | 'tasks' }
 
 export interface Toast {
   text: string
