@@ -119,3 +119,11 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
 - **Écarté** : compter sur les droits par défaut de Supabase.
 - **Raison** : ce projet n'en donne aucun sur les nouvelles tables ; le premier essai de Dot a échoué
   avec « permission denied for table islands ». RLS reste ce qui isole chaque compte.
+
+## C-D1 · Caméra : un doigt pour se déplacer, deux doigts pour tourner
+- **Décision** : glisser un doigt déplace la caméra ; avec deux doigts, tourner les doigts ou les glisser
+  de côté fait pivoter l'île, les glisser en haut ou en bas l'incline, pincer zoome. À la souris, même
+  logique : clic gauche pour se déplacer, clic droit (ou Maj) pour tourner, molette pour zoomer.
+- **Écarté** : garder un doigt pour tourner (demande inverse de Victor) ; laisser la souris à l'ancienne
+  (deux logiques différentes entre téléphone et ordinateur).
+- **Raison** : demande de Victor (31 décembre 2026) ; c'est aussi le geste des applis de cartes.

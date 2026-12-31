@@ -61,7 +61,7 @@ export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
     const t = setTimeout(() => showToast({
       text: vis ? `${climberOf(vis.climber).name} est de passage au village !`
         : unread > 0 && residents(data).length ? `${unread} nouvelle${unread > 1 ? 's' : ''} dans la chronique de l'île`
-          : 'Glisse pour tourner, pince pour zoomer, deux doigts pour te déplacer',
+          : 'Glisse un doigt pour te déplacer, deux doigts pour tourner, pince pour zoomer',
       ms: 3800,
     }), 1200)
     return () => clearTimeout(t)

@@ -161,7 +161,8 @@ export function createIslandScene(cvs, tagsEl, cb, opts = {}) {
   let lastFlame = view.flame, flameInit = false;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  /* ---------- caméra libre : glisser pour tourner et incliner, pincer pour zoomer, deux doigts pour se déplacer ---------- */
+  /* ---------- caméra libre : un doigt pour se déplacer, deux doigts pour tourner (torsion ou glissement) et incliner, pincer pour zoomer ---------- */
+  // Souris : clic gauche pour se déplacer, clic droit ou Maj pour tourner ; molette pour zoomer.
   const B = W.bounds;
   const ov0 = W.start(innerWidth / innerHeight);
   const camV = { theta: ov0.theta, el: ov0.el, R: ov0.R, t: ov0.t.clone() };
@@ -175,14 +176,20 @@ export function createIslandScene(cvs, tagsEl, cb, opts = {}) {
     followGround = true; const k = camS.R * .0022; camV.t.addScaledVector(right, -dx * k).addScaledVector(fwd, dy * k);
     const d = Math.hypot(camV.t.x - B.x, camV.t.z - B.z); if (d > B.r) { camV.t.x = B.x + (camV.t.x - B.x) * B.r / d; camV.t.z = B.z + (camV.t.z - B.z) * B.r / d }
   }
-  const mid = () => { const [a, b] = [...ptrs.values()]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) } };
-  const onDown = e => { ptrs.set(e.pointerId, e); cvs.setPointerCapture?.(e.pointerId); if (ptrs.size === 2) { pinch = mid(); down = { drag: true } } else down = { x: e.clientX, y: e.clientY, drag: false, panMode: e.button === 2 || e.shiftKey } };
+  const mid = () => { const [a, b] = [...ptrs.values()]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), a: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) } };
+  const orbit = (dx, dy) => { camV.theta -= dx * .0065; camV.el = clamp(camV.el + dy * .0045, .1, 1.38) };
+  const onDown = e => { ptrs.set(e.pointerId, e); cvs.setPointerCapture?.(e.pointerId); if (ptrs.size === 2) { pinch = mid(); down = { drag: true } } else down = { x: e.clientX, y: e.clientY, drag: false, rotateMode: e.button === 2 || e.shiftKey } };
   const onMove = e => {
     if (!down) return; const prev = ptrs.get(e.pointerId); if (!prev) return; ptrs.set(e.pointerId, e);
-    if (ptrs.size >= 2) { const m = mid(); if (pinch) { camV.R = clamp(camV.R * pinch.d / Math.max(1, m.d), B.minR, B.maxR); pan(m.x - pinch.x, m.y - pinch.y) } pinch = m; return }
+    if (ptrs.size >= 2) { const m = mid(); if (pinch) {
+        // deux doigts : pincer pour zoomer, tourner les doigts ou glisser de côté pour pivoter, glisser en haut ou en bas pour incliner
+        camV.R = clamp(camV.R * pinch.d / Math.max(1, m.d), B.minR, B.maxR);
+        let da = m.a - pinch.a; if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+        camV.theta += da; orbit(m.x - pinch.x, m.y - pinch.y)
+      } pinch = m; return }
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || down.drag) {
       down.drag = true; const dx = e.clientX - prev.clientX, dy = e.clientY - prev.clientY;
-      if (down.panMode) pan(dx, dy); else { camV.theta -= dx * .0065; camV.el = clamp(camV.el + dy * .0045, .1, 1.38) }
+      if (down.rotateMode) orbit(dx, dy); else pan(dx, dy)
     }
   };
   const onWheel = e => { e.preventDefault(); camV.R = clamp(camV.R * (1 + e.deltaY * .001), B.minR, B.maxR) };

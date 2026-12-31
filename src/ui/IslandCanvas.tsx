@@ -53,7 +53,7 @@ export function IslandCanvas({ sceneRef, callbacks }: { sceneRef: React.RefObjec
 
   return (
     <>
-      <canvas ref={canvas} id="gl" tabIndex={0} aria-label="Île en 3D. Glisser pour tourner et incliner, pincer pour zoomer, deux doigts pour se déplacer, flèches du clavier pour tourner. Toucher un habitant ouvre sa fiche, toucher une lanterne coche son habitude, toucher un mouton égaré ou un orage termine la tâche." />
+      <canvas ref={canvas} id="gl" tabIndex={0} aria-label="Île en 3D. Glisser un doigt pour se déplacer, deux doigts pour tourner et incliner, pincer pour zoomer, flèches du clavier pour tourner. Toucher un habitant ouvre sa fiche, toucher une lanterne coche son habitude, toucher un mouton égaré ou un orage termine la tâche." />
       <div className="tags" ref={tags} aria-hidden="true" />
       {failed && <div className="nogl">Ton navigateur ne peut pas afficher l'île en 3D. Tes habitudes restent utilisables ci-dessous.</div>}
       <div className={`load${loaded || failed ? ' off' : ''}`}>Le soleil se lève sur l'île…</div>
