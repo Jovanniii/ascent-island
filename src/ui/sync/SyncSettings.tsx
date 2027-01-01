@@ -1,9 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { signIn, signOut, signUp, supabaseCloud } from '../../sync/cloud.ts'
+import { useEffect, useState } from 'react'
+import { enter, signOut, supabaseCloud } from '../../sync/cloud.ts'
 import { syncController } from '../../sync/index.ts'
 import { useApi } from '../context.ts'
 import type { SyncOutcome } from '../../sync/syncIsland.ts'
 import { AgentAccess } from './AgentAccess.tsx'
+import { Entrance } from './Entrance.tsx'
+import { Partner } from './Partner.tsx'
+import { Protection } from './Protection.tsx'
 
 function describe(outcome: SyncOutcome | null): string {
   if (!outcome) return 'Synchronisation en cours…'
@@ -15,7 +18,7 @@ function describe(outcome: SyncOutcome | null): string {
   return parts.join(' ')
 }
 
-/** Réglages « Compte et agents » : connexion, synchro et accès des agents IA. */
+/** Réglages « Compte et agents » : connexion, synchro, liaison avec une autre personne et accès des agents IA. */
 export function SyncSettings() {
   const { demo } = useApi()
   if (demo) {
@@ -51,7 +54,7 @@ function AccountAndAgent() {
     try {
       await fn()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(typeof (e as { status?: number }).status === 'number' ? (e as Error).message : 'Il faut une connexion pour ça.')
     } finally {
       setBusy(false)
     }
@@ -80,19 +83,17 @@ function AccountAndAgent() {
           <button className="row" type="button" disabled={busy} onClick={() => void act(async () => { await signOut(); setEmail(null) })}>
             <div><b>Se déconnecter</b><span>Ton île reste sur ce téléphone</span></div><strong>›</strong>
           </button>
+          <Partner />
           <AgentAccess />
+          <Protection />
         </>
       ) : (
-        <SignInForm
+        <Entrance
           busy={busy}
-          onSubmit={(mail, password, create) =>
+          onEnter={(entry) =>
             act(async () => {
-              if (create && (await signUp(mail, password))) {
-                setError('Compte créé : valide le lien reçu par e-mail, puis connecte-toi ici.')
-                return
-              }
-              if (!create) await signIn(mail, password)
-              setEmail(mail)
+              await enter(entry)
+              setEmail(await supabaseCloud.userEmail())
               setOutcome((await syncController()?.sync()) ?? null)
             })
           }
@@ -100,34 +101,5 @@ function AccountAndAgent() {
       )}
       {error && <p className="lead" role="alert">{error}</p>}
     </section>
-  )
-}
-
-function SignInForm({ busy, onSubmit }: { busy: boolean; onSubmit: (email: string, password: string, create: boolean) => void }) {
-  const [mail, setMail] = useState('')
-  const [password, setPassword] = useState('')
-  const submit = (create: boolean) => (e?: FormEvent) => {
-    e?.preventDefault()
-    onSubmit(mail.trim(), password, create)
-  }
-  return (
-    <form onSubmit={submit(false)}>
-      <p className="lead">Ton île vit sur ce téléphone. Avec un compte, elle est aussi sauvegardée en ligne et tes agents IA peuvent la lire.</p>
-      <div className="field">
-        <label htmlFor="sync-mail">E-mail</label>
-        <input id="sync-mail" type="email" autoComplete="email" required value={mail} onChange={(e) => setMail(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="sync-password">Mot de passe</label>
-        <input id="sync-password" type="password" autoComplete="current-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
-        <small>8 caractères au moins.</small>
-      </div>
-      <div className="actions">
-        <button className="btn" type="button" disabled={busy || !mail || password.length < 8} onClick={() => submit(true)()}>
-          Créer mon compte
-        </button>
-        <button className="btn primary" type="submit" disabled={busy}>Se connecter</button>
-      </div>
-    </form>
   )
 }

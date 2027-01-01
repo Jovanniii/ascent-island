@@ -1,6 +1,7 @@
 // Porte d'entrée des agents IA de Victor (Dot dans ChatGPT, Claude…) : serveur MCP.
 // L'adresse se termine par la clé secrète créée dans l'appli (Réglages > Compte et agents).
 // « /acces » sert ces réglages : l'appli y gère les agents et leurs droits, avec le compte connecté.
+// « /entrer » crée un compte ; « /compte » relie deux personnes ; « /visite » montre l'île de l'autre, si elle l'a ouverte.
 // L'agent lit l'instantané de l'île et dépose des actions ; l'appli les applique à sa prochaine synchro.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@2.6.0'
@@ -9,10 +10,13 @@ import postgres from 'npm:postgres@3.4.9'
 import { z } from 'npm:zod@4.3.6'
 
 import { creerAcces, parCompte, Refus, type Porteur } from '../_socle/acces/index.ts'
+import { creerComptes } from '../_socle/comptes/index.ts'
+import { portes } from '../_socle/comptes/supabase.ts'
 import { signaler } from '../_socle/erreurs/index.ts'
 import {
   buildDigest,
   findTargets,
+  guestView,
   isDateInWindow,
   LIMITS,
   localDateIn,
@@ -30,6 +34,15 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 const VERSION = '1.1.0'
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { max: 2, idle_timeout: 20, prepare: false })
 const acces = creerAcces({ sql, schema: 'prive', role: 'ascent_appli', version: VERSION })
+const comptes = creerComptes({
+  sql, base: acces.base, schema: 'prive', Refus,
+  supabase: {
+    ...portes(db, Refus, (email) => acces.base(async (t) => (await t`select prive.adresse_prise(${email}) as oui`)[0]!.oui)),
+    lireCode: acces.lireCode,
+  },
+  autre: async (t, p) =>
+    (await t<{ prenom: string }[]>`select b.prenom from prive.personnes a join prive.personnes b on b.id = a.lien where a.id = ${p}`)[0] ?? null,
+})
 
 const REGLES = `Ascent est l'appli d'habitudes, de tâches et d'objectifs de Victor, mise en scène sur une île montagneuse vivante. Toi, l'agent, tu l'aides à s'y tenir ; la discussion se passe dans ton chat.
 
@@ -219,22 +232,61 @@ const ENTETES = {
 }
 const json = (v: unknown, status = 200) => Response.json(v, { status, headers: ENTETES })
 
-/** Réglages des agents, pour la personne que Supabase Auth reconnaît. */
-async function regler(req: Request) {
+/** Ce que l'appli demande pour la personne que Supabase Auth reconnaît. Seul « entrer » s'ouvre sans compte. */
+async function appli(porte: string, req: Request) {
   if (req.method === 'OPTIONS') return new Response(null, { headers: ENTETES })
   if (req.method !== 'POST') return json({ erreur: 'Introuvable' }, 404)
+  const corps = await req.json().catch(() => null)
+  // L'appli se connecte ensuite elle-même ; la clé de secours rend de quoi ouvrir la session.
+  if (porte === 'entrer') return json({ jeton: await comptes.entrer(corps) })
   const { data } = await db.auth.getUser(req.headers.get('authorization')?.replace(/^Bearer /i, '') || 'aucun')
   if (!data.user) return json({ erreur: 'Ce compte n’est plus connecté.' }, 401)
-  const q = parCompte(data.user.id)
-  const { action } = await req.json().catch(() => ({ action: undefined }))
-  const r = action ? await acces.agir(q, action) : {}
-  return json({ ...r, etat: await acces.etat(q) })
+  const moi = data.user.id
+  const action = corps?.action
+  if (porte === 'acces') {
+    const q = parCompte(moi)
+    const r = action ? await acces.agir(q, action) : {}
+    return json({ ...r, etat: await acces.etat(q) })
+  }
+  if (porte === 'visite') return await visiter(moi)
+  const prenom = typeof data.user.user_metadata?.prenom === 'string' ? data.user.user_metadata.prenom.trim().slice(0, 40) : ''
+  await acces.base((t) => t`insert into prive.personnes (id, prenom) values (${moi}, ${prenom}) on conflict do nothing`)
+  return json(await regler(moi, action))
+}
+
+/** L'écran « Mon compte » : la brique commune, plus le prénom et l'ouverture de l'île aux visites. */
+async function regler(moi: string, action?: Parameters<typeof comptes.agir>[1] | { genre: 'prenom'; prenom: string } | { genre: 'visite'; ouverte: boolean }) {
+  let r = {}
+  if (action?.genre === 'prenom') {
+    const prenom = typeof action.prenom === 'string' ? action.prenom.trim() : ''
+    if (!prenom || prenom.length > 40) throw new Refus('Donne ton prénom.')
+    await acces.base((t) => t`update prive.personnes set prenom = ${prenom} where id = ${moi}`)
+  } else if (action?.genre === 'visite') {
+    await acces.base((t) => t`update prive.personnes set visite = ${action.ouverte === true} where id = ${moi} and lien is not null`)
+  } else if (action) {
+    // L'autre doit savoir de qui vient l'invitation.
+    if (['inviter', 'accepter'].includes(action.genre) && !(await acces.base((t) => t`select 1 from prive.personnes where id = ${moi} and prenom <> ''`)).length) {
+      throw new Refus('Donne d’abord ton prénom.')
+    }
+    r = await comptes.agir(moi, action)
+  }
+  const [p] = await acces.base((t) => t`select a.prenom, a.visite, coalesce(b.visite, false) as chez_lui from prive.personnes a left join prive.personnes b on b.id = a.lien where a.id = ${moi}`)
+  return { ...r, etat: await comptes.etat(moi), prenom: p!.prenom, visite: { ouverte: p!.visite, possible: p!.chez_lui } }
+}
+
+/** L'île de la personne reliée, seulement si elle la laisse visiter à cet instant. */
+async function visiter(moi: string) {
+  const [hote] = await acces.base((t) => t`select b.id, b.prenom from prive.personnes a join prive.personnes b on b.id = a.lien where a.id = ${moi} and b.visite`)
+  if (!hote) throw new Refus('Cette île n’est pas ouverte aux visites.')
+  const i = verifier(await db.from('islands').select('data,updated_at').eq('user_id', hote.id).maybeSingle()) as Pick<Island, 'data' | 'updated_at'> | null
+  if (!i) throw new Refus(`${hote.prenom} n’a pas encore d’île en ligne.`)
+  return json({ prenom: hote.prenom, vue_le: i.updated_at, ile: guestView(i.data) })
 }
 
 Deno.serve(async (req) => {
   const chemin = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
   try {
-    if (chemin === 'acces') return await regler(req)
+    if (['acces', 'compte', 'entrer', 'visite'].includes(chemin)) return await appli(chemin, req)
     const q = await acces.quiEst(chemin, 'agent')
     if (!q) return new Response('Introuvable', { status: 404 })
     await acces.noterLecture(q, req)

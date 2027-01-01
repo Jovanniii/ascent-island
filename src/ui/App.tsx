@@ -12,12 +12,15 @@ import { Sheet } from './Sheets.tsx'
 import { UpdatePanel } from './UpdatePanel.tsx'
 import { useIsland } from './useIsland.ts'
 import { useSyncBridge } from './sync/index.ts'
+import type { VisitedIsland } from '../sync/cloud.ts'
+import { Visit } from './Visit.tsx'
 import * as A from '../engine/actions.ts'
 
 /** L'appli : l'île en 3D, le tableau de bord par-dessus, les feuilles qui glissent du bas. */
 export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
   const { data, act, replace } = useIsland(store, demo)
   useSyncBridge(store, demo, replace)
+  const [visited, setVisited] = useState<VisitedIsland | null>(null)
   const sceneRef = useRef<IslandScene | null>(null)
   const [sheet, setSheet] = useState<SheetState | null>(null)
   const [toast, setToast] = useState<(Toast & { key: number }) | null>(null)
@@ -42,6 +45,7 @@ export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
 
   const api: IslandApi = useMemo(() => ({
     data, act, replace, open, close: () => setSheet(null), toast: showToast, scene: () => sceneRef.current, demo,
+    visit: (island) => { setSheet(null); setVisited(island) },
   }), [data, act, replace, open, showToast, demo])
 
   const callbacks: SceneCallbacks = useMemo(() => ({
@@ -69,6 +73,14 @@ export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
   }, [data, showToast])
 
   const empty = residents(data).length === 0 && data.goals.length === 0 && data.tasks.length === 0
+
+  if (visited) {
+    return (
+      <IslandContext.Provider value={api}>
+        <div className="app"><Visit island={visited} onLeave={() => setVisited(null)} /></div>
+      </IslandContext.Provider>
+    )
+  }
 
   return (
     <IslandContext.Provider value={api}>

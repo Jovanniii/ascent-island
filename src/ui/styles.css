@@ -191,3 +191,14 @@ a.row{color:inherit;text-decoration:none}
 .crash{min-height:100dvh;width:100%;max-width:420px;padding:24px;display:flex;flex-direction:column;justify-content:center;gap:16px;background:#141a33}
 .crash h1{font:700 28px Fredoka,sans-serif}
 .crash .btn{flex:none}
+
+/* Visite de l'île de l'autre */
+.link-code{margin:8px 0;text-align:center;font:700 34px Fredoka,sans-serif;letter-spacing:2px;user-select:all}
+.sync-settings .row strong{flex:none}
+.visit-top{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:3;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px;border-radius:24px;background:rgba(28,20,52,.9)}
+.visit-top>div{flex:1;min-width:0}.visit-top h1{margin:0;font:700 20px Fredoka,sans-serif;overflow-wrap:anywhere}.visit-top p{margin:2px 0 0;font-size:13px;font-weight:700;opacity:.9}.visit-top svg{vertical-align:-3px}
+.visit-top .btn{flex:none;padding:0 20px}
+.visit-list{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;padding:12px;border-radius:24px;background:rgba(28,20,52,.9)}
+.visit-row{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
+.visit-row button{display:flex;align-items:center;gap:8px;flex:none;min-height:52px;max-width:220px;padding:6px 14px 6px 6px;border-radius:999px;background:rgba(255,255,255,.1);border:1.5px solid transparent;font-weight:800;font-size:14px;text-align:left}
+.visit-row button[aria-pressed=true]{border-color:#ffd46b}
