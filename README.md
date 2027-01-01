@@ -30,6 +30,7 @@ npm run build
 ```
 
 Chaque push sur `main` est testé puis publié sur GitHub Pages.
+La dernière ligne de `.github/mise-a-jour.txt` dit à Victor ce que la version apporte : en ajouter une à chaque changement visible.
 
 ## Organisation
 

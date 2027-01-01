@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
@@ -6,15 +7,21 @@ import packageJson from './package.json' with { type: 'json' }
 // Chemin de publication sur GitHub Pages : https://<compte>.github.io/ascent-island/
 const base = '/ascent-island/'
 
+// Ce qu'apporte cette version, en une phrase pour Victor : la dernière ligne du fichier.
+const news = readFileSync(new URL('.github/mise-a-jour.txt', import.meta.url), 'utf8').trim().split('\n').at(-1)!.trim()
+
 export default defineConfig({
   base,
   define: {
+    __NEWS__: JSON.stringify(news),
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   plugins: [
     react(),
+    // Lu par l'appli déjà ouverte pour annoncer la suite ; volontairement hors du cache du service worker.
+    { name: 'version-json', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ news }) }) } },
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
         id: base,

@@ -6,6 +6,7 @@ import { parseAppData } from '../storage/store.ts'
 import { useApi } from './context.ts'
 import { SyncSettings } from './sync/index.ts'
 import { makeContext } from './useIsland.ts'
+import { checkUpdate } from '../update/updates.ts'
 
 export function Settings() {
   const api = useApi()
@@ -61,6 +62,10 @@ export function Settings() {
       ) : (
         <a className="row" href={`${import.meta.env.BASE_URL}?demo`}><div><b>Voir l'île de démonstration</b><span>Trois habitants, deux cordées, et des boutons pour faire passer le temps. Ta vraie île n'est pas touchée.</span></div><strong>›</strong></a>
       )}
+      <div className="sec">Mises à jour</div>
+      <button className="row" onClick={() => void checkUpdate(true).then((found) => api.toast(found === null ? 'Pas de réponse. Réessaie avec une connexion.' : found ? 'Une nouvelle version arrive' : 'Tu as la dernière version'))}>
+        <div><b>Chercher une mise à jour</b><span>L'appli le fait aussi toute seule</span></div><strong>↻</strong>
+      </button>
       <p className="lead" style={{ opacity: 0.6, fontSize: 12 }}>Ascent · version {__APP_VERSION__}. Les animations suivent le réglage « réduire les animations » du téléphone.</p>
     </>
   )

@@ -127,3 +127,12 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
 - **Écarté** : garder un doigt pour tourner (demande inverse de Victor) ; laisser la souris à l'ancienne
   (deux logiques différentes entre téléphone et ordinateur).
 - **Raison** : demande de Victor (31 décembre 2026) ; c'est aussi le geste des applis de cartes.
+
+## U-D1 · Mises à jour annoncées, jamais en plein geste
+- **Décision** : le service worker télécharge en silence (`registerType: 'prompt'`), puis un panneau dit ce
+  que la version apporte et propose de l'installer. Elle s'installe seule à l'ouverture suivante, ou après
+  30 minutes d'absence si aucune feuille n'est ouverte. La phrase est la dernière ligne de
+  `.github/mise-a-jour.txt`, à écrire pour Victor dans chaque PR qui change l'appli.
+- **Écarté** : garder le rechargement automatique (il coupait une saisie en cours) ; copier la brique du
+  dépôt `socle` (écrite pour Expo).
+- **Raison** : mêmes règles que dans les autres applis de Victor.
