@@ -129,6 +129,13 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
 - **Raison** : même gestion des agents partout, sans casser S-D1 : l'appli reste seule à écrire l'île.
   Validé par Victor le 1er janvier 2027.
 
+## S-D8 · Les pannes se signalent toutes seules
+- **Décision** : en production, une erreur de l'appli ou du serveur de l'agent part vers la fonction Supabase
+  `veille` (brique `erreurs` commune aux applis de Victor). Elle envoie le message, la pile technique, la version
+  et le titre de la feuille ouverte ; jamais l'île, l'e-mail ni une clé. Un écran cassé propose de rouvrir l'appli.
+- **Écarté** : un service externe (Sentry et autres : un compte de plus, des données qui sortent).
+- **Raison** : gratuit et automatique ; Victor n'a plus à raconter ce qui plante.
+
 ## C-D1 · Caméra : un doigt pour se déplacer, deux doigts pour tourner
 - **Décision** : glisser un doigt déplace la caméra ; avec deux doigts, tourner les doigts ou les glisser
   de côté fait pivoter l'île, les glisser en haut ou en bas l'incline, pincer zoome. À la souris, même

@@ -9,6 +9,7 @@ import postgres from 'npm:postgres@3.4.9'
 import { z } from 'npm:zod@4.3.6'
 
 import { creerAcces, parCompte, Refus, type Porteur } from '../_socle/acces/index.ts'
+import { signaler } from '../_socle/erreurs/index.ts'
 import {
   buildDigest,
   findTargets,
@@ -241,6 +242,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     if (e instanceof Refus) return json({ erreur: e.message }, 403)
     console.error(e)
+    signaler('ascent', VERSION, e)
     return json({ erreur: 'Le serveur ne répond pas.' }, 500)
   }
 })
