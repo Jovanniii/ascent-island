@@ -9,6 +9,7 @@ import { IslandContext, type IslandApi, type SheetState, type Toast } from './co
 import { BottomBar, Hud } from './Hud.tsx'
 import { IslandCanvas } from './IslandCanvas.tsx'
 import { Sheet } from './Sheets.tsx'
+import { UpdatePanel } from './UpdatePanel.tsx'
 import { useIsland } from './useIsland.ts'
 import { useSyncBridge } from './sync/index.ts'
 import * as A from '../engine/actions.ts'
@@ -92,6 +93,7 @@ export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
             </div>
           </div>
         )}
+        <UpdatePanel free={!sheet} />
         <Sheet state={sheet} />
       </div>
     </IslandContext.Provider>
