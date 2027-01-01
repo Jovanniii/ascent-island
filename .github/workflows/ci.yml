@@ -23,7 +23,26 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node src/socle/verifier.mjs && node supabase/functions/_socle/verifier.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:coverage
       - run: npm run build
+
+  serveur:
+    name: Serveur des agents
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: essais/lancer.sh

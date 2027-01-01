@@ -182,6 +182,9 @@ a.row{color:inherit;text-decoration:none}
 .sync-settings .row{margin-bottom:6px}
 .sync-settings .row:disabled{opacity:.5}
 .sync-settings ol.lead{padding-left:20px}
+.agent-access .row b{overflow-wrap:anywhere}.agent .chips{margin:2px 6px 8px}.agent .chips button{flex:1}.agent .actions{padding:0 0 10px}
+.row .undo{min-height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:800;font-size:14px;flex:none}
+.sync-settings .field input[type=text]{font:700 16px Nunito,sans-serif;min-height:48px;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;padding:0 14px}
 .agent-url code{display:block;word-break:break-all;font-size:12px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.25);user-select:all}
 .update{position:absolute;left:12px;right:12px;top:calc(312px + env(safe-area-inset-top));padding:18px 16px;border-radius:24px;background:#1c1434;z-index:4;box-shadow:0 8px 30px rgba(20,12,40,.5)}
 .update h2{margin:0 0 6px;font:700 20px Fredoka,sans-serif}.update p{margin:0 0 14px;font-weight:700;font-size:15px;line-height:1.4}.update p:last-child{margin:0}

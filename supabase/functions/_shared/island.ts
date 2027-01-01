@@ -256,3 +256,23 @@ export function findTargets(data: IslandLike) {
     events: ids(data.chronicle),
   }
 }
+
+/** Ce que vise une action, avec les mots de l'île : pour l'historique de l'appli. */
+export function targetLabel(data: IslandLike, action: AgentAction): string | null {
+  const name = (list: unknown, id: string) => str(asArray(list).find((o) => o.id === id)?.name)
+  const label = () => {
+    switch (action.kind) {
+      case 'set_habit_done':
+        return name(data.habits, action.habitId)
+      case 'add_task':
+        return action.name
+      case 'complete_task':
+        return name(data.tasks, action.taskId)
+      case 'reach_milestone':
+        return name(data.goals, action.goalId)
+      case 'write_story':
+        return action.text
+    }
+  }
+  return label()?.slice(0, 200) ?? null
+}

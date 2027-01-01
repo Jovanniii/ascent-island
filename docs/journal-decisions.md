@@ -120,6 +120,15 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
 - **Raison** : ce projet n'en donne aucun sur les nouvelles tables ; le premier essai de Dot a échoué
   avec « permission denied for table islands ». RLS reste ce qui isole chaque compte.
 
+## S-D7 · Plusieurs agents, leurs droits, et l'annulation
+- **Décision** : la brique `acces` commune aux applis de Victor gère les agents (cinq au plus, droits tout,
+  lire ou pause). Les clés passent dans le schéma `prive` ; Dot garde son adresse. Chaque action retient son
+  auteur et sa cible. L'appli montre l'historique et annule une action avec le moteur (`undoAction.ts`).
+- **Écarté** : l'annulation en base de la brique (elle ne connaît pas les règles de l'île) ; annuler un jour
+  vécu ou un sommet atteint (l'île a continué sa vie depuis).
+- **Raison** : même gestion des agents partout, sans casser S-D1 : l'appli reste seule à écrire l'île.
+  Validé par Victor le 1er janvier 2027.
+
 ## C-D1 · Caméra : un doigt pour se déplacer, deux doigts pour tourner
 - **Décision** : glisser un doigt déplace la caméra ; avec deux doigts, tourner les doigts ou les glisser
   de côté fait pivoter l'île, les glisser en haut ou en bas l'incline, pincer zoome. À la souris, même

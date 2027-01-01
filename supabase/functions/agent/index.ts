@@ -1,17 +1,21 @@
-// Porte d'entrée de l'agent IA de Victor (Dot dans ChatGPT, ou Claude) : serveur MCP.
-// L'adresse se termine par la clé secrète créée dans l'appli (Réglages > Compte et Dot).
+// Porte d'entrée des agents IA de Victor (Dot dans ChatGPT, Claude…) : serveur MCP.
+// L'adresse se termine par la clé secrète créée dans l'appli (Réglages > Compte et agents).
+// « /acces » sert ces réglages : l'appli y gère les agents et leurs droits, avec le compte connecté.
 // L'agent lit l'instantané de l'île et dépose des actions ; l'appli les applique à sa prochaine synchro.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
-import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@^2.0.0'
+import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@2.6.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { z } from 'npm:zod@^4.3.6'
+import postgres from 'npm:postgres@3.4.9'
+import { z } from 'npm:zod@4.3.6'
 
+import { creerAcces, parCompte, Refus, type Porteur } from '../_socle/acces/index.ts'
 import {
   buildDigest,
   findTargets,
   isDateInWindow,
   LIMITS,
   localDateIn,
+  targetLabel,
   toStoredPayload,
   type AgentAction,
   type StoredAgentAction,
@@ -20,6 +24,11 @@ import {
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
 })
+
+/** À changer quand la liste ou la description des outils change : l'appli signale alors les agents à rafraîchir. */
+const VERSION = '1.1.0'
+const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { max: 2, idle_timeout: 20, prepare: false })
+const acces = creerAcces({ sql, schema: 'prive', role: 'ascent_appli', version: VERSION })
 
 const REGLES = `Ascent est l'appli d'habitudes, de tâches et d'objectifs de Victor, mise en scène sur une île montagneuse vivante. Toi, l'agent, tu l'aides à s'y tenir ; la discussion se passe dans ton chat.
 
@@ -56,8 +65,11 @@ interface Island {
   time_zone: string
 }
 
-function serveur(userId: string) {
-  const s = new McpServer({ name: 'ascent', version: '1.0.0' }, { instructions: REGLES })
+function serveur(q: Porteur) {
+  const userId = q.personne_id
+  const s = new McpServer({ name: 'ascent', version: VERSION }, { instructions: REGLES })
+  // Les annotations des outils fixent le droit qu'ils demandent : lire, sinon écrire.
+  acces.brancher(s, q)
 
   const ile = async (): Promise<Island | null> =>
     verifier(await db.from('islands').select('data,updated_at,time_zone').eq('user_id', userId).maybeSingle()) as Island | null
@@ -72,10 +84,10 @@ function serveur(userId: string) {
         .order('created_at'),
     ) as StoredAgentAction[]
 
-  const deposer = async (action: AgentAction) => {
+  const deposer = async (action: AgentAction, data: Island['data']) => {
     const pending = await enAttente()
     if (pending.length >= 100) throw new Error("Trop d'actions en attente : Victor doit d'abord ouvrir l'appli.")
-    verifier(await db.from('agent_actions').insert({ user_id: userId, ...toStoredPayload(action) }).select('id'))
+    verifier(await db.from('agent_actions').insert({ user_id: userId, agent: q.nom, label: targetLabel(data, action), ...toStoredPayload(action) }).select('id'))
   }
 
   const sansIle = refus("L'île n'est pas encore en ligne : Victor doit ouvrir l'appli connectée à son compte.")
@@ -121,7 +133,7 @@ function serveur(userId: string) {
       if (!isDateInWindow(jour, today)) return refus(`Date hors limites : de ${ileAujourdhui} à ${today} seulement.`)
       if (jour < ileAujourdhui) return refus(`L'île a déjà vécu le ${jour} : ce jour est figé.`)
       if (!findTargets(i.data).habits.has(habitude_id)) return refus('Habitude introuvable (ou habitant mort ou retiré).')
-      await deposer({ kind: 'set_habit_done', habitId: habitude_id, date: jour, done: fait })
+      await deposer({ kind: 'set_habit_done', habitId: habitude_id, date: jour, done: fait }, i.data)
       return texte(`C'est noté pour le ${jour}. L'île le prendra en compte à la prochaine ouverture de l'appli.`)
     },
   )
@@ -135,8 +147,9 @@ function serveur(userId: string) {
       annotations: ecrire,
     },
     async ({ nom, urgente }) => {
-      if (!(await ile())) return sansIle
-      await deposer({ kind: 'add_task', taskId: crypto.randomUUID(), name: nom, urgent: urgente })
+      const i = await ile()
+      if (!i) return sansIle
+      await deposer({ kind: 'add_task', taskId: crypto.randomUUID(), name: nom, urgent: urgente }, i.data)
       return texte('Tâche ajoutée. Elle apparaîtra à la prochaine ouverture de l’appli.')
     },
   )
@@ -153,7 +166,7 @@ function serveur(userId: string) {
       const i = await ile()
       if (!i) return sansIle
       if (!findTargets(i.data).openTasks.has(tache_id)) return refus('Tâche introuvable ou déjà faite.')
-      await deposer({ kind: 'complete_task', taskId: tache_id })
+      await deposer({ kind: 'complete_task', taskId: tache_id }, i.data)
       return texte('Tâche notée comme faite.')
     },
   )
@@ -170,7 +183,7 @@ function serveur(userId: string) {
       const i = await ile()
       if (!i) return sansIle
       if (!findTargets(i.data).activeGoals.has(objectif_id)) return refus('Objectif introuvable ou déjà atteint.')
-      await deposer({ kind: 'reach_milestone', goalId: objectif_id })
+      await deposer({ kind: 'reach_milestone', goalId: objectif_id }, i.data)
       return texte('Étape notée.')
     },
   )
@@ -190,7 +203,7 @@ function serveur(userId: string) {
       const i = await ile()
       if (!i) return sansIle
       if (!findTargets(i.data).events.has(evenement_id)) return refus('Événement introuvable.')
-      await deposer({ kind: 'write_story', eventId: evenement_id, text: t })
+      await deposer({ kind: 'write_story', eventId: evenement_id, text: t }, i.data)
       return texte('Histoire enregistrée.')
     },
   )
@@ -198,10 +211,36 @@ function serveur(userId: string) {
   return s
 }
 
+const ENTETES = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (v: unknown, status = 200) => Response.json(v, { status, headers: ENTETES })
+
+/** Réglages des agents, pour la personne que Supabase Auth reconnaît. */
+async function regler(req: Request) {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: ENTETES })
+  if (req.method !== 'POST') return json({ erreur: 'Introuvable' }, 404)
+  const { data } = await db.auth.getUser(req.headers.get('authorization')?.replace(/^Bearer /i, '') || 'aucun')
+  if (!data.user) return json({ erreur: 'Ce compte n’est plus connecté.' }, 401)
+  const q = parCompte(data.user.id)
+  const { action } = await req.json().catch(() => ({ action: undefined }))
+  const r = action ? await acces.agir(q, action) : {}
+  return json({ ...r, etat: await acces.etat(q) })
+}
+
 Deno.serve(async (req) => {
-  const cle = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
-  if (!/^[0-9a-f]{48}$/.test(cle)) return new Response('Introuvable', { status: 404 })
-  const { data: userId } = await db.rpc('user_of_agent_key', { key: cle })
-  if (typeof userId !== 'string') return new Response('Introuvable', { status: 404 })
-  return createMcpHandler(() => serveur(userId)).fetch(req)
+  const chemin = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
+  try {
+    if (chemin === 'acces') return await regler(req)
+    const q = await acces.quiEst(chemin, 'agent')
+    if (!q) return new Response('Introuvable', { status: 404 })
+    await acces.noterLecture(q, req)
+    return await createMcpHandler(() => serveur(q)).fetch(req)
+  } catch (e) {
+    if (e instanceof Refus) return json({ erreur: e.message }, 403)
+    console.error(e)
+    return json({ erreur: 'Le serveur ne répond pas.' }, 500)
+  }
 })
