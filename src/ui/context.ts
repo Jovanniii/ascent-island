@@ -2,6 +2,7 @@
 import { createContext, useContext } from 'react'
 import type { AppData } from '../engine/model.ts'
 import type { IslandScene } from '../scene/runtime.js'
+import type { VisitedIsland } from '../sync/cloud.ts'
 import type { Action } from './useIsland.ts'
 
 export type SheetState =
@@ -28,6 +29,8 @@ export interface IslandApi {
   toast: (t: Toast | string) => void
   scene: () => IslandScene | null
   demo: boolean
+  /** Part visiter l'île de la personne reliée. */
+  visit: (island: VisitedIsland) => void
 }
 
 export const IslandContext = createContext<IslandApi | null>(null)

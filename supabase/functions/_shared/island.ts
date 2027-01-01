@@ -276,3 +276,33 @@ export function targetLabel(data: IslandLike, action: AgentAction): string | nul
   }
   return label()?.slice(0, 200) ?? null
 }
+
+// ---------------------------------------------------------------------------
+// Visite de l'île par la personne reliée
+// ---------------------------------------------------------------------------
+
+type Entry = Record<string, unknown>
+const entries = (v: unknown): Entry[] => (Array.isArray(v) ? v.filter((x): x is Entry => !!x && typeof x === 'object') : [])
+const pick = (o: Entry, keys: readonly string[]): Entry => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]))
+
+const HABIT_KEYS = ['id', 'name', 'role', 'residentName', 'timesPerWeek', 'createdOn', 'updatedAt', 'forme', 'xp', 'dead', 'deadOn', 'paused', 'archived']
+const GOAL_KEYS = ['id', 'name', 'climber', 'months', 'reached', 'rewards', 'createdOn', 'completedOn', 'updatedAt']
+
+/**
+ * Ce que voit un visiteur : une île au même format (AppData), réduite à ce qui la dessine.
+ * Liste blanche : un champ ajouté plus tard au modèle reste privé tant qu'il n'est pas ajouté ici.
+ * Le nom des tâches, celui des étapes, la chronique et la réserve de jours ne sortent jamais.
+ */
+export function guestView(data: Entry): Entry {
+  return {
+    ...pick(data, ['schemaVersion', 'today', 'days', 'recoveredWeeks', 'owned', 'visitor']),
+    habits: entries(data.habits)
+      .filter((h) => !h.archived)
+      .map((h) => ({ ...pick(h, HABIT_KEYS), doneDates: Array.isArray(h.doneDates) ? h.doneDates.slice(-31) : [] })),
+    goals: entries(data.goals).map((g) => ({ ...pick(g, GOAL_KEYS), milestones: ['', '', '', ''] })),
+    tasks: entries(data.tasks)
+      .filter((t) => !t.doneOn)
+      .map((t) => ({ ...pick(t, ['id', 'urgent', 'createdOn', 'updatedAt']), name: 'Une tâche' })),
+    chronicle: [],
+  }
+}

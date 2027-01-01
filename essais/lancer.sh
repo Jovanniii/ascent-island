@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Essai complet contre une base jetable : Postgres sur localhost:5432, PostgREST sur 3000, la fonction sur 8000.
+# PORT_BASE : un autre port pour Postgres. RESTER=1 : garder le serveur ouvert après l'essai, pour l'essayer avec l'appli.
 # POSTGREST : le programme postgrest, ou rien pour le prendre avec Docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 base=ascent_essai
-admin=postgres://postgres@localhost:5432/postgres
+port=${PORT_BASE:-5432}
+admin=postgres://postgres@localhost:$port/postgres
 export DENO_NO_PACKAGE_JSON=1
-export SUPABASE_DB_URL=postgres://postgres@localhost:5432/$base
+export SUPABASE_DB_URL=postgres://postgres@localhost:$port/$base
 export JWT_SECRET=un-secret-pour-les-essais-de-32-lettres
 export PGRST_DB_URI=$SUPABASE_DB_URL PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$JWT_SECRET PGRST_SERVER_PORT=3000
 psql $admin -qc "drop database if exists $base with (force)" -c "drop role if exists ascent_appli" -c "create database $base"
@@ -26,3 +28,4 @@ export SUPABASE_SERVICE_ROLE_KEY=$(curl -s localhost:9000/cle)
 deno run --no-lock --node-modules-dir=none -A supabase/functions/agent/index.ts >/tmp/fonction.log 2>&1 &
 for i in $(seq 60); do curl -s -o /dev/null localhost:8000 && curl -sf -o /dev/null localhost:3000 && break; sleep 0.5; done
 deno test --no-lock --node-modules-dir=none -A essais/agent.test.ts || { cat /tmp/fonction.log; exit 1; }
+[ -z "${RESTER:-}" ] || wait

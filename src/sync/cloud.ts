@@ -7,6 +7,8 @@ import type { StoredAgentAction } from '../../supabase/functions/_shared/island.
 import type { AppData } from '../engine/model.ts'
 import type { ActionResult } from './applyActions.ts'
 import type { Action, Reponse } from '../socle/acces/index.ts'
+import type { ActionCompte, Entree, ReponseCompte } from '../socle/comptes/index.ts'
+import { parseAppData } from '../storage/store.ts'
 import { agentServerUrl, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.ts'
 
 export interface RemoteIsland {
@@ -111,21 +113,67 @@ export const supabaseCloud: Cloud = {
 
 // --- Compte -----------------------------------------------------------------
 
-export async function signIn(email: string, password: string): Promise<void> {
+/** Un refus du serveur ou une erreur dont le texte se montre : `status` la distingue d'une coupure de réseau. */
+const refusal = (message: string, status = 403) => Object.assign(new Error(message), { status })
+
+async function signIn(email: string, password: string): Promise<void> {
   const db = await getClient()
-  fail(await db.auth.signInWithPassword({ email, password }))
+  const { error } = await db.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+  if (!error) return
+  if (error.code === 'invalid_credentials') throw refusal('E-mail ou mot de passe incorrect.')
+  if (error.status === 429) throw refusal('Trop d’essais. Réessaie un peu plus tard.')
+  throw new Error(error.message)
 }
 
-/** Crée le compte. Rend vrai si un e-mail de confirmation doit d'abord être validé. */
-export async function signUp(email: string, password: string): Promise<boolean> {
-  const db = await getClient()
-  const { data, error } = await db.auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo: `${location.origin}${import.meta.env.BASE_URL}` },
+/** Une demande à la fonction du serveur, qui reconnaît la personne à son compte. Seule « entrer » s'ouvre sans. */
+async function ask<T>(door: 'acces' | 'compte' | 'entrer' | 'visite', content: object): Promise<T> {
+  const token = door === 'entrer' ? 'aucun' : (await (await getClient()).auth.getSession()).data.session?.access_token
+  if (!token) throw refusal('Connecte-toi d’abord.', 401)
+  const response = await fetch(agentServerUrl(door), {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(content),
   })
-  if (error) throw new Error(error.message)
-  return !data.session
+  const body = (await response.json().catch(() => null)) as (T & { erreur?: string }) | null
+  if (!response.ok || !body) throw refusal(body?.erreur ?? 'Le serveur ne répond pas.', response.status)
+  return body
+}
+
+/** Créer son compte, retrouver le sien, ou le rouvrir avec la clé de secours. Aucun e-mail n'est envoyé. */
+export async function enter(entry: Entree): Promise<void> {
+  if (entry.genre === 'connecter') return signIn(entry.email, entry.mot_de_passe)
+  const { jeton } = await ask<{ jeton: string }>('entrer', entry)
+  if (entry.genre === 'creer') return signIn(entry.email, entry.mot_de_passe)
+  const db = await getClient()
+  fail(await db.auth.verifyOtp({ token_hash: jeton, type: 'email' }))
+}
+
+/** Ce que l'écran du compte ajoute à la brique commune : le prénom, et l'ouverture de l'île aux visites. */
+export type AccountAction = ActionCompte | { genre: 'prenom'; prenom: string } | { genre: 'visite'; ouverte: boolean }
+export interface Account extends ReponseCompte {
+  prenom: string
+  /** `ouverte` : je laisse visiter mon île. `possible` : l'autre me laisse visiter la sienne. */
+  visite: { ouverte: boolean; possible: boolean }
+}
+
+export async function askAccount(action?: AccountAction): Promise<Account> {
+  const account = await ask<Account>('compte', { action })
+  // Un nouveau mot de passe ferme toutes les sessions : celle-ci se rouvre aussitôt.
+  if (action?.genre === 'mot_de_passe') await signIn(account.etat.email ?? '', action.mot_de_passe)
+  return account
+}
+
+/** L'île de la personne reliée, sans ce qui reste privé (voir guestView). */
+export interface VisitedIsland {
+  name: string
+  seenAt: string
+  data: AppData
+}
+export async function askVisit(): Promise<VisitedIsland> {
+  const r = await ask<{ prenom: string; vue_le: string; ile: unknown }>('visite', {})
+  const data = parseAppData(r.ile)
+  if (!data) throw refusal('Cette île vient d’une autre version de l’appli. Mettez-vous tous les deux à jour.')
+  return { name: r.prenom, seenAt: r.vue_le, data }
 }
 
 export async function signOut(): Promise<void> {
@@ -136,19 +184,7 @@ export async function signOut(): Promise<void> {
 // --- Agents -----------------------------------------------------------------
 
 /** Mes agents et leurs droits. Le serveur reconnaît la personne à son compte. */
-export async function askAccess(action?: Action): Promise<Reponse> {
-  const db = await getClient()
-  const token = (await db.auth.getSession()).data.session?.access_token
-  if (!token) throw new Error('Non connecté')
-  const response = await fetch(agentServerUrl('acces'), {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ action }),
-  })
-  const body = (await response.json().catch(() => null)) as (Reponse & { erreur?: string }) | null
-  if (!response.ok || !body) throw Object.assign(new Error(body?.erreur ?? 'Le serveur ne répond pas.'), { status: response.status })
-  return body
-}
+export const askAccess = (action?: Action): Promise<Reponse> => ask<Reponse>('acces', { action })
 
 /** Les dernières actions des agents, la plus récente d'abord. */
 export async function recentActions(): Promise<LoggedAction[]> {

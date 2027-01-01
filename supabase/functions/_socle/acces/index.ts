@@ -27,9 +27,9 @@ const unDroit = (v: unknown) => { if (!NIVEAUX.includes(v as Droits)) throw new 
 /** Le niveau qu'un outil demande, d'après ses annotations MCP. Sans précision, c'est le plus haut. */
 export const niveau = (a?: { readOnlyHint?: boolean; destructiveHint?: boolean }): Droits => (a?.readOnlyHint ? 'lire' : a?.destructiveHint === false ? 'ajouter' : 'tout');
 
-/** Quelqu'un que Supabase Auth a déjà reconnu. Son compte remplace les téléphones, les codes et la clé de secours. */
+/** Quelqu'un que Supabase Auth a déjà reconnu. Son compte remplace les téléphones et les codes. */
 export const parCompte = (personne_id: string): Porteur => ({ personne_id, cle_id: null, nom: 'Compte', droits: 'tout', premiere: false });
-const DU_COMPTE = ['ajouter_agent', 'droits', 'retirer', 'annuler'];
+const DU_COMPTE = ['ajouter_agent', 'droits', 'retirer', 'annuler', 'secours'];
 
 /**
  * `version` change quand les outils de l'agent changent : l'appli signale alors les agents restés à l'ancienne.

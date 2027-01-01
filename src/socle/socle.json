@@ -1,13 +1,17 @@
 {
-  "version": "0.6.0",
+  "version": "0.9.0",
   "briques": [
     "expo/acces",
+    "expo/comptes",
     "expo/erreurs"
   ],
   "fichiers": {
     "acces/index.ts": "71416e73ae9463185c92ee919f06c551ecb4d2623326974fc512c14461c55d95",
     "acces/mots.ts": "31b53696f560bcb27e0d6d9c7103b138fb0e4ffff8e2151bd14d87fd810144ee",
     "acces/types.ts": "bc2eaaaa9f054e7ac37b5914cf655bc1e7ce0bb99fdb43f44b58c70c34f6719d",
+    "comptes/index.ts": "8b3c1b052fe84e8f15b3f8a23a668219993a03182b14ef507fd7e962714102c0",
+    "comptes/mots.ts": "044405b9319433dd6b6101bbf72a793a13706cc361ff9424e656a26614a97bf4",
+    "comptes/types.ts": "c78e4364f7f79894f811dbc591abc7804116d768d594a74cf684aa3a0ede4a6b",
     "erreurs/index.ts": "f1c54de576ea75b59bdba38e3cefc0227c0332d792695722a5356cea6173b8e1",
     "verifier.mjs": "c7e8d981d0711d5180441cdebfa933405ec3ba048350d3de9661cf63aaf4a988"
   }

@@ -136,6 +136,16 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
 - **Écarté** : un service externe (Sentry et autres : un compte de plus, des données qui sortent).
 - **Raison** : gratuit et automatique ; Victor n'a plus à raconter ce qui plante.
 
+## S-D9 · Un compte par personne, et la visite de l'île de l'autre
+- **Décision** : le compte se crée avec un e-mail et un mot de passe, sans e-mail envoyé (brique `comptes` commune) ;
+  une clé de secours le rouvre si le mot de passe est oublié. Deux personnes se relient par un code. Chacun garde son
+  île ; chacun décide, avec un réglage fermé au départ, si l'autre peut la visiter. Le visiteur regarde seulement.
+  Le serveur ne lui envoie qu'une liste blanche (`guestView`) : habitants, rythme, forme, objectifs et flamme. Le nom
+  des tâches, celui des étapes, la chronique et la réserve de jours ne sortent jamais.
+- **Écarté** : une île commune (chacun a ses habitudes) ; une règle RLS ouvrant la table `islands` à l'autre (elle
+  donnerait tout le document) ; l'inscription par e-mail de Supabase (un lien à valider, limité en offre gratuite).
+- **Raison** : parcours validé par Victor le 1er janvier 2027 : « chacun son île, que l'autre peut visiter si tu veux ».
+
 ## C-D1 · Caméra : un doigt pour se déplacer, deux doigts pour tourner
 - **Décision** : glisser un doigt déplace la caméra ; avec deux doigts, tourner les doigts ou les glisser
   de côté fait pivoter l'île, les glisser en haut ou en bas l'incline, pincer zoome. À la souris, même
