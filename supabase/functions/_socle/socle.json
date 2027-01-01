@@ -1,0 +1,12 @@
+{
+  "version": "0.4.0",
+  "briques": [
+    "serveur/acces"
+  ],
+  "fichiers": {
+    "acces/index.ts": "38e9fe20db90147160b4f8cdd326d3c070f98a38be9b255f8f7049b5d60aa95a",
+    "acces/migration.sql": "2159c76a7cc87faf2a670b1a3537dea5cc95c11ad4ab35ace7272065f9765406",
+    "acces/types.ts": "bc2eaaaa9f054e7ac37b5914cf655bc1e7ce0bb99fdb43f44b58c70c34f6719d",
+    "verifier.mjs": "c7e8d981d0711d5180441cdebfa933405ec3ba048350d3de9661cf63aaf4a988"
+  }
+}

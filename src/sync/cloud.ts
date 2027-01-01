@@ -1,22 +1,29 @@
 /**
- * Accès à Supabase : compte, instantané de l'île, actions de l'agent et clé de l'agent.
+ * Accès à Supabase : compte, instantané de l'île, actions des agents, agents et leurs droits.
  * Le client Supabase n'est chargé qu'à la première utilisation, pour ne pas alourdir le démarrage.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { StoredAgentAction } from '../../supabase/functions/_shared/island.ts'
 import type { AppData } from '../engine/model.ts'
 import type { ActionResult } from './applyActions.ts'
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.ts'
+import type { Action, Reponse } from '../socle/acces/index.ts'
+import { agentServerUrl, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.ts'
 
 export interface RemoteIsland {
   data: AppData
   revision: number
 }
 
-export interface AgentKeyStatus {
-  createdAt: string
-  lastUsedAt: string | null
+/** Une action d'agent telle que l'historique la montre. */
+export interface LoggedAction extends StoredAgentAction {
+  agent: string | null
+  label: string | null
+  applied_at: string | null
+  result: string | null
 }
+
+/** Résultat d'une action que Victor a annulée. */
+export const UNDONE = 'annulée'
 
 /** Ce dont la synchronisation a besoin : une interface, pour la tester sans réseau. */
 export interface Cloud {
@@ -126,21 +133,34 @@ export async function signOut(): Promise<void> {
   fail(await db.auth.signOut())
 }
 
-// --- Clé de l'agent ---------------------------------------------------------
+// --- Agents -----------------------------------------------------------------
 
-export async function createAgentKey(): Promise<string> {
+/** Mes agents et leurs droits. Le serveur reconnaît la personne à son compte. */
+export async function askAccess(action?: Action): Promise<Reponse> {
   const db = await getClient()
-  return check(await db.rpc('create_agent_key')) as string
+  const token = (await db.auth.getSession()).data.session?.access_token
+  if (!token) throw new Error('Non connecté')
+  const response = await fetch(agentServerUrl('acces'), {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ action }),
+  })
+  const body = (await response.json().catch(() => null)) as (Reponse & { erreur?: string }) | null
+  if (!response.ok || !body) throw Object.assign(new Error(body?.erreur ?? 'Le serveur ne répond pas.'), { status: response.status })
+  return body
 }
 
-export async function revokeAgentKey(): Promise<void> {
+/** Les dernières actions des agents, la plus récente d'abord. */
+export async function recentActions(): Promise<LoggedAction[]> {
   const db = await getClient()
-  check(await db.rpc('revoke_agent_key'))
+  return check(
+    await db.from('agent_actions').select('id,kind,payload,created_at,agent,label,applied_at,result').order('created_at', { ascending: false }).limit(20),
+  ) as LoggedAction[]
 }
 
-export async function agentKeyStatus(): Promise<AgentKeyStatus | null> {
+/** Note l'annulation en ligne. Rend faux si l'action n'était plus à annuler (déjà fait sur un autre appareil). */
+export async function markUndone(id: string): Promise<boolean> {
   const db = await getClient()
-  const rows = check(await db.rpc('agent_key_status')) as { created_at: string; last_used_at: string | null }[] | null
-  const row = rows?.[0]
-  return row ? { createdAt: row.created_at, lastUsedAt: row.last_used_at } : null
+  const rows = check(await db.from('agent_actions').update({ result: UNDONE }).eq('id', id).eq('result', 'ok').select('id'))
+  return !!rows?.length
 }
