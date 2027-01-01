@@ -1,2 +1,3 @@
 La nouvelle version s'annonce, dit ce qu'elle apporte, et ne te coupe plus en plein geste
 Relie plusieurs agents, choisis leurs droits et annule ce qu'ils ont fait
+Si l'appli plante, elle le signale toute seule et te propose de rouvrir ton île
