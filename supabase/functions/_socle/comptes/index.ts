@@ -41,7 +41,7 @@ export function creerComptes({ sql, base, schema, donnees = schema, Refus, autre
   sql: postgres.Sql; base: Base; schema: string; donnees?: string; Refus: new (m: string) => Error;
   autre: (t: T, personne: string) => Promise<{ prenom: string } | null>;
 } & (Telephones | { supabase: Supabase })) {
-  const comptes = sql(`${schema}.comptes`), invitations = sql(`${schema}.invitations`), essais = sql(`${schema}.essais`), personnes = sql(`${donnees}.personnes`);
+  const comptes = sql(`${schema}.comptes`), invitations = sql(`${schema}.invitations`), essais = sql(`${schema}.essais`), effacements = sql(`${schema}.effacements`), personnes = sql(`${donnees}.personnes`);
 
   const unEmail = (v: unknown) => { const e = typeof v === 'string' ? v.trim().toLowerCase() : ''; if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Refus('Cette adresse e-mail n’est pas complète.'); return e; };
   const unMot = (v: unknown) => { if (typeof v !== 'string' || v.length < 10 || v.length > 200) throw new Refus('Choisis un mot de passe de 10 caractères au moins.'); return v; };
@@ -108,7 +108,8 @@ export function creerComptes({ sql, base, schema, donnees = schema, Refus, autre
   const etat = (personne: string) => base(async (t): Promise<EtatCompte> => {
     const email = portes.supabase ? await portes.supabase.email(personne) : (await t`select email from ${comptes} where personne_id = ${personne}`)[0]?.email ?? null;
     const [i] = await t`select expire_le from ${invitations} where personne_id = ${personne} and expire_le > now()`;
-    return { email, lien: await autre(t, personne), invitation_expire_le: i ? (i.expire_le as Date).toISOString() : null };
+    const [e] = await t`select le from ${effacements} where personne_id = ${personne}`;
+    return { email, lien: await autre(t, personne), invitation_expire_le: i ? (i.expire_le as Date).toISOString() : null, efface_le: e ? (e.le as Date).toISOString() : null };
   });
 
   const deQui = async (t: T, moi: string, code: string) => {
@@ -179,6 +180,9 @@ export function creerComptes({ sql, base, schema, donnees = schema, Refus, autre
           await t`select ${sql(`${schema}.separer`)}(${personne}::uuid)`;
         });
         return {};
+      // Rien ne bouge avant la date : la base efface seule, et « garder » annule tout jusque-là.
+      case 'effacer': await base((t) => t`insert into ${effacements} (personne_id) values (${personne}) on conflict do nothing`); return {};
+      case 'garder': await base((t) => t`delete from ${effacements} where personne_id = ${personne}`); return {};
       default: throw new Refus('Demande illisible.');
     }
   });

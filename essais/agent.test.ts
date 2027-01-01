@@ -137,8 +137,21 @@ essai('visite : fermée par défaut, jamais sans accord, et rien de privé ne so
   const fin = await compte(zoe, { genre: 'separer' })
   egal([fin.etat.lien, (await compte(un)).etat.lien, (await compte(un)).visite.ouverte, (await demander('visite', {}, zoe)).status], [null, null, false, 403])
   egal((await sql`select count(*)::int as n from public.islands`)[0]!.n, 1)
-  // Un compte effacé ne laisse personne relié à un fantôme.
+
+  // Effacer son compte : sept jours pour changer d'avis, puis l'île en ligne et les agents partent. Celle de l'autre reste, fermée.
+  const passer = async () => {
+    await sql`update prive.effacements set le = now()`
+    return (await sql`select prive.effacer_echus() as n`)[0]!.n
+  }
   await compte(zoe, { genre: 'accepter', code: (await compte(un, { genre: 'inviter' })).code })
-  await sql`delete from auth.users where email = 'zoe@essai.fr'`
-  egal((await compte(un)).etat.lien, null)
+  await compte(un, { genre: 'visite', ouverte: true })
+  await sql`insert into public.islands (user_id, data, schema_version, time_zone, revision) select u.id, i.data, i.schema_version, i.time_zone, 1 from auth.users u, public.islands i where u.email = 'zoe@essai.fr' limit 1`
+  const avant = await sql`select user_id, data, revision from public.islands where user_id <> (select id from auth.users where email = 'zoe@essai.fr')`
+  ok(Date.parse((await compte(zoe, { genre: 'effacer' })).etat.efface_le) > Date.now() + 7 * 86_400_000)
+  await compte(zoe, { genre: 'garder' })
+  egal([await passer(), (await compte(zoe)).etat.efface_le], [0, null])
+  await compte(zoe, { genre: 'effacer' })
+  egal([await passer(), (await compte(zoe)).status, await outil(agent, 'lire_ile')], [1, 401, 404])
+  egal([(await compte(un)).etat.lien, (await compte(un)).visite.ouverte], [null, false])
+  egal([...await sql`select user_id, data, revision from public.islands`], [...avant])
 })

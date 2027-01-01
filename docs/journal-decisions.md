@@ -146,6 +146,14 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
   donnerait tout le document) ; l'inscription par e-mail de Supabase (un lien à valider, limité en offre gratuite).
 - **Raison** : parcours validé par Victor le 1er janvier 2027 : « chacun son île, que l'autre peut visiter si tu veux ».
 
+## S-D10 · Effacer son compte, avec sept jours pour changer d'avis
+- **Décision** : il faut écrire EFFACER. Rien ne bouge pendant sept jours, un rappel s'affiche à l'ouverture et un
+  bouton annule tout. Ensuite la base ferme la liaison, puis efface le compte, l'île en ligne, les agents et leur
+  journal (`pg_cron`, chaque nuit). L'île du téléphone reste : elle n'appartient qu'à lui. Un agent n'a pas accès à tout ça.
+- **Écarté** : un effacement immédiat (une erreur ou un téléphone emprunté détruirait tout) ; une tâche GitHub qui
+  appelle le serveur (une porte de plus à garder).
+- **Raison** : la dernière pièce des comptes ; gratuit, automatique, et l'autre personne ne perd rien.
+
 ## C-D1 · Caméra : un doigt pour se déplacer, deux doigts pour tourner
 - **Décision** : glisser un doigt déplace la caméra ; avec deux doigts, tourner les doigts ou les glisser
   de côté fait pivoter l'île, les glisser en haut ou en bas l'incline, pincer zoome. À la souris, même

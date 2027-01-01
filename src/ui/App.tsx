@@ -11,7 +11,7 @@ import { IslandCanvas } from './IslandCanvas.tsx'
 import { Sheet } from './Sheets.tsx'
 import { UpdatePanel } from './UpdatePanel.tsx'
 import { useIsland } from './useIsland.ts'
-import { useSyncBridge } from './sync/index.ts'
+import { DeletionReminder, useSyncBridge } from './sync/index.ts'
 import type { VisitedIsland } from '../sync/cloud.ts'
 import { Visit } from './Visit.tsx'
 import * as A from '../engine/actions.ts'
@@ -105,6 +105,7 @@ export function App({ store, demo = false }: { store: Store; demo?: boolean }) {
             </div>
           </div>
         )}
+        {!demo && <DeletionReminder free={!sheet} />}
         <UpdatePanel free={!sheet} />
         <Sheet state={sheet} />
       </div>
