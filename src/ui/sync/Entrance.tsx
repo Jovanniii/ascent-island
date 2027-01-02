@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { emailComplet, MOT_MINIMUM, type Entree } from '../../socle/comptes/index.ts'
+import { emailComplet, MOT_MINIMUM, SANS_EMAIL, UN_COMPTE, type Entree } from '../../socle/comptes/index.ts'
 
 const TITLES = { creer: 'Créer mon compte', connecter: 'J’ai déjà un compte', secours: 'J’ai une clé de secours' } as const
 type Way = keyof typeof TITLES
@@ -26,7 +26,8 @@ export function Entrance({ busy, onEnter }: { busy: boolean; onEnter: (entry: En
   }
   return (
     <form onSubmit={submit}>
-      <p className="lead">Ton île vit sur ce téléphone. Avec un compte, elle est aussi sauvegardée en ligne, tes agents peuvent la lire, et tu peux te relier à quelqu'un. Tu ne recevras aucun e-mail.</p>
+      <p className="lead">Ton île vit sur ce téléphone. Avec un compte, elle est aussi sauvegardée en ligne, tes agents peuvent la lire, et tu peux te relier à quelqu'un.</p>
+      <p className="lead">{way === 'creer' ? `${UN_COMPTE} ${SANS_EMAIL}` : way === 'connecter' ? 'Le compte créé dans une autre de tes applis marche aussi ici.' : 'Elle ouvre ton compte, dans toutes tes applis.'}</p>
       {way === 'creer' && (
         <div className="field">
           <label htmlFor="sync-name">Ton prénom</label>

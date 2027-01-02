@@ -154,6 +154,17 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
   appelle le serveur (une porte de plus à garder).
 - **Raison** : la dernière pièce des comptes ; gratuit, automatique, et l'autre personne ne perd rien.
 
+## S-D11 · Un compte unique pour toutes les applis de Victor
+- **Décision** : l'adresse, le mot de passe, la clé de secours et la liaison à deux vivent dans la fonction `compte`,
+  partagée par Tambouille, Envies, Prochain départ et Ascent. Ascent garde son île, sa session et ses agents dans sa
+  base ; la table `prive.communs` dit seulement à quel compte appartient chaque personne. Le serveur vérifie la
+  personne auprès de `compte`, puis rend un jeton à usage unique qui ouvre la session. Un compte d'avant s'ouvre
+  encore avec son ancien mot de passe, et « Passer au compte unique » le rattache sans toucher à l'île. Chaque appli se
+  partage à part, et s'efface seule ou avec tout le compte.
+- **Écarté** : un compte par appli (première version, remplacée à la demande de Victor) ; déplacer les données
+  d'Ascent dans l'autre base (risque inutile) ; un secret partagé entre les deux projets (ce dépôt est public).
+- **Raison** : demande de Victor (2 janvier 2027). Rien n'oblige à utiliser toutes les applis.
+
 ## B-D11 · Toute l'île en vacances, entre deux dates
 - **Décision** : un champ facultatif `vacation` (premier et dernier jour) met toute l'île au repos. Chaque jour de
   vacances vécu est marqué dans `days` : la forme ne baisse pas, la flamme et la braise passent par-dessus, rien ne

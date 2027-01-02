@@ -116,13 +116,10 @@ export const supabaseCloud: Cloud = {
 /** Un refus du serveur ou une erreur dont le texte se montre : `status` la distingue d'une coupure de réseau. */
 const refusal = (message: string, status = 403) => Object.assign(new Error(message), { status })
 
-async function signIn(email: string, password: string): Promise<void> {
+/** Le serveur a vérifié la personne : son jeton ouvre la session sur cet appareil. */
+async function openSession(token_hash: string): Promise<void> {
   const db = await getClient()
-  const { error } = await db.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
-  if (!error) return
-  if (error.code === 'invalid_credentials') throw refusal('E-mail ou mot de passe incorrect.')
-  if (error.status === 429) throw refusal('Trop d’essais. Réessaie un peu plus tard.')
-  throw new Error(error.message)
+  fail(await db.auth.verifyOtp({ token_hash, type: 'email' }))
 }
 
 /** Une demande à la fonction du serveur, qui reconnaît la personne à son compte. Seule « entrer » s'ouvre sans. */
@@ -141,11 +138,7 @@ async function ask<T>(door: 'acces' | 'compte' | 'entrer' | 'visite', content: o
 
 /** Créer son compte, retrouver le sien, ou le rouvrir avec la clé de secours. Aucun e-mail n'est envoyé. */
 export async function enter(entry: Entree): Promise<void> {
-  if (entry.genre === 'connecter') return signIn(entry.email, entry.mot_de_passe)
-  const { jeton } = await ask<{ jeton: string }>('entrer', entry)
-  if (entry.genre === 'creer') return signIn(entry.email, entry.mot_de_passe)
-  const db = await getClient()
-  fail(await db.auth.verifyOtp({ token_hash: jeton, type: 'email' }))
+  await openSession((await ask<{ jeton: string }>('entrer', entry)).jeton)
 }
 
 /** Ce que l'écran du compte ajoute à la brique commune : le prénom, et l'ouverture de l'île aux visites. */
@@ -169,8 +162,8 @@ export async function askAccount(action?: AccountAction): Promise<Account> {
   })
   if (account.etat.efface_le) localStorage.setItem(ERASED_ON, account.etat.efface_le)
   else localStorage.removeItem(ERASED_ON)
-  // Un nouveau mot de passe ferme toutes les sessions : celle-ci se rouvre aussitôt.
-  if (action?.genre === 'mot_de_passe') await signIn(account.etat.email ?? '', action.mot_de_passe)
+  // Rejoindre le compte unique rouvre la session de la même personne.
+  if (account.jeton) await openSession(account.jeton)
   return account
 }
 

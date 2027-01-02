@@ -1,20 +1,13 @@
-import { useState, type FormEvent } from 'react'
-import { askAccount, askVisit, type Account, type AccountAction } from '../../sync/cloud.ts'
-import { beauCode, invitation, lireCode, useCompte } from '../../socle/comptes/index.ts'
+import { useState } from 'react'
+import { askVisit, type AccountAction } from '../../sync/cloud.ts'
+import { beauCode, invitation, lireCode, questionPartage } from '../../socle/comptes/index.ts'
 import { useApi } from '../context.ts'
+import type { AccountHandle } from './useAccount.ts'
 
 /** Se relier à une autre personne : chacun garde son île, et choisit si l'autre peut la visiter. */
-export function Partner() {
+export function Partner({ account: { state, busy: occupe, send } }: { account: AccountHandle }) {
   const api = useApi()
-  const [account, setAccount] = useState<Account | null>(null)
-  const { etat, occupe, souci, agir } = useCompte(async (action) => {
-    const r = await askAccount(action)
-    setAccount(r)
-    return r
-  })
   const [visiting, setVisiting] = useState(false)
-  // La brique ne connaît que les demandes communes : le prénom et la visite passent par la même porte.
-  const send = (action: AccountAction) => agir(action as Parameters<typeof agir>[0])
 
   const visit = async () => {
     setVisiting(true)
@@ -27,51 +20,53 @@ export function Partner() {
     }
   }
   const split = (name: string) => {
-    if (confirm(`Te séparer de ${name} ? Chacun garde son île, et les visites s'arrêtent.`)) void send({ genre: 'separer' })
+    if (confirm(`Te séparer de ${name} ? Vos comptes ne seront plus reliés, dans aucune appli. Chacun garde son île et une copie de ce qui était à vous deux.`)) void send({ genre: 'separer' })
   }
+  const stop = (name: string) => {
+    if (confirm(`Ne plus partager Ascent avec ${name} ? Les visites s'arrêtent. Vos autres applis ne changent pas.`)) void send({ genre: 'partager', oui: false })
+  }
+  // Sans compte unique, il n'y a rien à relier : l'invitation à y passer est juste au-dessus.
+  if (!state || (!state.etat.email && !state.etat.lien)) return null
+  const { etat, visite } = state
+  const question = questionPartage(etat, 'Ascent')
 
   return (
     <div>
       <div className="sec">À deux</div>
-      {souci && <p className="lead" role="alert">{souci}</p>}
-      {!etat || !account ? !souci && <p className="lead" role="status">Un instant…</p> : etat.lien ? (
+      {etat.lien ? (
         <>
           <p className="lead">Tu es relié à <strong>{etat.lien.prenom}</strong>. Chacun a son île.</p>
-          <button className="row can" type="button" disabled={visiting || !account.visite.possible} onClick={() => void visit()}>
-            <div><b>Visiter l'île de {etat.lien.prenom}</b><span>{account.visite.possible ? 'Ses habitants et ses cordées, sans rien pouvoir changer' : `${etat.lien.prenom} n'a pas ouvert son île aux visites`}</span></div><strong>›</strong>
+          <button className="row can" type="button" disabled={visiting || !visite.possible} onClick={() => void visit()}>
+            <div><b>Visiter l'île de {etat.lien.prenom}</b><span>{visite.possible ? 'Ses habitants et ses cordées, sans rien pouvoir changer' : `${etat.lien.prenom} n'a pas ouvert son île aux visites`}</span></div><strong>›</strong>
           </button>
-          <button className="row" type="button" role="switch" aria-checked={account.visite.ouverte} disabled={occupe} onClick={() => void send({ genre: 'visite', ouverte: !account.visite.ouverte })}>
+          <button className="row" type="button" role="switch" aria-checked={visite.ouverte} disabled={occupe} onClick={() => void send({ genre: 'visite', ouverte: !visite.ouverte })}>
             <div><b>Laisser {etat.lien.prenom} visiter mon île</b><span>Tes habitudes et tes objectifs se voient. Le nom de tes tâches et ta chronique restent à toi.</span></div>
-            <strong>{account.visite.ouverte ? 'Oui' : 'Non'}</strong>
+            <strong>{visite.ouverte ? 'Oui' : 'Non'}</strong>
           </button>
+          {etat.relie && (
+            <button className="row" type="button" disabled={occupe} onClick={() => stop(etat.lien!.prenom)}>
+              <div><b>Ne plus partager Ascent</b><span>Vos autres applis ne changent pas</span></div><strong>›</strong>
+            </button>
+          )}
           <button className="row" type="button" disabled={occupe} onClick={() => split(etat.lien!.prenom)}>
-            <div><b>Se séparer</b><span>Chacun garde son île</span></div><strong>›</strong>
+            <div><b>{etat.relie ? 'Se séparer partout' : 'Se séparer'}</b><span>Chacun garde son île</span></div><strong>›</strong>
           </button>
         </>
-      ) : account.prenom ? (
-        <Invite busy={occupe} pending={!!etat.invitation_expire_le} ask={send} />
+      ) : question && etat.relie ? (
+        <>
+          <p className="lead"><strong>{question.texte}</strong> Chacun garde son île, et décide si l'autre peut la visiter.</p>
+          <div className="actions">
+            {etat.relie.moi !== false && <button className="btn" type="button" disabled={occupe} onClick={() => void send({ genre: 'partager', oui: false })}>{question.attend ? 'Changer d’avis' : 'Non, pas ici'}</button>}
+            {!question.attend && <button className="btn primary" type="button" disabled={occupe} onClick={() => void send({ genre: 'partager', oui: true })}>Partager Ascent</button>}
+          </div>
+          <button className="row" type="button" disabled={occupe} onClick={() => split(etat.relie!.prenom)}>
+            <div><b>Se séparer partout</b><span>Vos comptes ne seront plus reliés</span></div><strong>›</strong>
+          </button>
+        </>
       ) : (
-        <FirstName busy={occupe} onSave={(prenom) => void send({ genre: 'prenom', prenom })} />
+        <Invite busy={occupe} pending={!!etat.invitation_expire_le} ask={send} />
       )}
     </div>
-  )
-}
-
-function FirstName({ busy, onSave }: { busy: boolean; onSave: (name: string) => void }) {
-  const [name, setName] = useState('')
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (name.trim()) onSave(name.trim())
-  }
-  return (
-    <form onSubmit={submit}>
-      <p className="lead">Relie ton île à celle d'une autre personne, pour vous rendre visite. Dis-lui d'abord qui tu es.</p>
-      <div className="field">
-        <label htmlFor="first-name">Ton prénom</label>
-        <input id="first-name" type="text" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="actions"><button className="btn primary" type="submit" disabled={busy || !name.trim()}>Continuer</button></div>
-    </form>
   )
 }
 

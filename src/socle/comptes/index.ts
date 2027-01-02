@@ -30,5 +30,5 @@ export function useRappelEffacement(appeler: (action?: ActionCompte) => Promise<
   const { etat, occupe, souci, agir } = useCompte(appeler), [vu, setVu] = useState<boolean | null>(null);
   // Une demande faite à l'instant se lit déjà sur l'écran « Compte » : le rappel attend la prochaine ouverture.
   useEffect(() => { if (etat && vu === null) setVu(!etat.efface_le); }, [etat, vu]);
-  return { date: vu === false ? etat?.efface_le ?? null : null, occupe, souci, fermer: () => setVu(true), garder: async () => !!(await agir({ genre: 'garder' })) };
+  return { date: vu === false ? etat?.efface_le ?? null : null, tout: !!etat?.efface_tout, occupe, souci, fermer: () => setVu(true), garder: async () => !!(await agir({ genre: 'garder' })) };
 }
