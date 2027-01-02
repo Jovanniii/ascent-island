@@ -4,6 +4,7 @@ import { syncController } from '../../sync/index.ts'
 import { useApi } from '../context.ts'
 import type { SyncOutcome } from '../../sync/syncIsland.ts'
 import { AgentAccess } from './AgentAccess.tsx'
+import { Deletion } from './Deletion.tsx'
 import { Entrance } from './Entrance.tsx'
 import { Partner } from './Partner.tsx'
 import { Protection } from './Protection.tsx'
@@ -86,6 +87,7 @@ function AccountAndAgent() {
           <Partner />
           <AgentAccess />
           <Protection />
+          <Deletion />
         </>
       ) : (
         <Entrance

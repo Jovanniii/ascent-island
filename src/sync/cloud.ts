@@ -7,7 +7,7 @@ import type { StoredAgentAction } from '../../supabase/functions/_shared/island.
 import type { AppData } from '../engine/model.ts'
 import type { ActionResult } from './applyActions.ts'
 import type { Action, Reponse } from '../socle/acces/index.ts'
-import type { ActionCompte, Entree, ReponseCompte } from '../socle/comptes/index.ts'
+import { effacePasse, type ActionCompte, type Entree, type ReponseCompte } from '../socle/comptes/index.ts'
 import { parseAppData } from '../storage/store.ts'
 import { agentServerUrl, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.ts'
 
@@ -156,8 +156,19 @@ export interface Account extends ReponseCompte {
   visite: { ouverte: boolean; possible: boolean }
 }
 
+/** Le jour où ce compte s'efface : passé ce jour, l'appareil ferme sa session sans attendre. L'île locale reste. */
+const ERASED_ON = 'ascent-island-efface-le'
+
 export async function askAccount(action?: AccountAction): Promise<Account> {
-  const account = await ask<Account>('compte', { action })
+  const account = await ask<Account>('compte', { action }).catch(async (e: { status?: number }) => {
+    if (e.status === 401 && effacePasse(localStorage.getItem(ERASED_ON))) {
+      localStorage.removeItem(ERASED_ON)
+      await (await getClient()).auth.signOut({ scope: 'local' })
+    }
+    throw e
+  })
+  if (account.etat.efface_le) localStorage.setItem(ERASED_ON, account.etat.efface_le)
+  else localStorage.removeItem(ERASED_ON)
   // Un nouveau mot de passe ferme toutes les sessions : celle-ci se rouvre aussitôt.
   if (action?.genre === 'mot_de_passe') await signIn(account.etat.email ?? '', action.mot_de_passe)
   return account
