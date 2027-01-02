@@ -8,6 +8,7 @@ import { CLIMBERS, defaultRewards, FESTS, MAX_ACTIVE_GOALS, ROLES, SHOP } from '
 import { flameState } from './day.ts'
 import type { AppData, ChronicleEvent, ClimberId, Context, Goal, Habit, Id, RoleId, Task } from './model.ts'
 import { activeGoals, residents } from './model.ts'
+import { isAway, currentVacation, vacationNews, vacationProblem } from './vacation.ts'
 import { appendEvents, todayValue } from './world.ts'
 
 type EventInput = Omit<ChronicleEvent, 'id' | 'date'>
@@ -112,6 +113,25 @@ export function revive(data: AppData, id: Id, ctx: Context): AppData {
     return rest
   })
   return withEvent(next, ctx, { kind: 'revive', habitId: id })
+}
+
+/* ---------- vacances de toute l'île ---------- */
+
+function withVacation(data: AppData, from: LocalDate, to: LocalDate, ctx: Context): AppData {
+  const next: AppData = { ...data, vacation: { from, to, updatedAt: ctx.now } }
+  return appendEvents(next, vacationNews(isAway(data, data.today), isAway(next, data.today), data.today, ctx))
+}
+
+/** Met toute l'île en vacances, ou change les dates. Des vacances commencées gardent leur premier jour. */
+export function setVacation(data: AppData, from: LocalDate, to: LocalDate, ctx: Context): AppData {
+  const start = isAway(data, data.today) ? data.vacation!.from : from
+  return vacationProblem(data, start, to) ? data : withVacation(data, start, to, ctx)
+}
+
+/** Retour anticipé (l'île reprend aujourd'hui), ou vacances annulées avant le départ. */
+export function endVacation(data: AppData, ctx: Context): AppData {
+  const v = currentVacation(data)
+  return v ? withVacation(data, v.from, addDays(v.from > data.today ? v.from : data.today, -1), ctx) : data
 }
 
 /* ---------- objectifs et grimpeurs ---------- */

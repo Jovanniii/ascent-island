@@ -154,6 +154,16 @@ Chaque entrée : décision, alternatives écartées, raison. Identifiants jamais
   appelle le serveur (une porte de plus à garder).
 - **Raison** : la dernière pièce des comptes ; gratuit, automatique, et l'autre personne ne perd rien.
 
+## B-D11 · Toute l'île en vacances, entre deux dates
+- **Décision** : un champ facultatif `vacation` (premier et dernier jour) met toute l'île au repos. Chaque jour de
+  vacances vécu est marqué dans `days` : la forme ne baisse pas, la flamme et la braise passent par-dessus, rien ne
+  va en banque. Au retour, la forme et le rythme de la semaine ne regardent que les jours vraiment vécus. Une habitude
+  faite en vacances compte en bonus. L'agent voit les vacances mais ne les règle pas ; un visiteur voit les habitants
+  partis, jamais les dates prévues. Si un autre appareil ignorait les vacances, la fusion suit celui qui les connaît.
+- **Écarté** : mettre chaque habitant en pause d'un coup (la flamme casserait, et il faudrait retenir qui l'était
+  déjà) ; des vacances sans date de fin (facile à oublier) ; cocher la veille (revient sur B-D6, à valider à part).
+- **Raison** : demande de Victor (2 janvier 2027). Dix-huit jours d'absence suffisaient à tuer un habitant en pleine forme.
+
 ## C-D1 · Caméra : un doigt pour se déplacer, deux doigts pour tourner
 - **Décision** : glisser un doigt déplace la caméra ; avec deux doigts, tourner les doigts ou les glisser
   de côté fait pivoter l'île, les glisser en haut ou en bas l'incline, pincer zoome. À la souris, même

@@ -9,13 +9,14 @@ import { activeGoals, finishedGoals, openTasks, residents, type AppData, type Ha
 import { dayScore, isDoneOn, levelOf, mood } from '../engine/residents.ts'
 import { todayValue } from '../engine/world.ts'
 import { visitorToday } from '../engine/actions.ts'
+import { isAway } from '../engine/vacation.ts'
 import type { SceneView } from '../scene/runtime.js'
 
 export const rhythmLabel = (n: number): string => (n >= 7 ? 'tous les jours' : `${n} fois par semaine`)
 
-export function residentStatus(h: Habit): string {
+export function residentStatus(h: Habit, away = false): string {
   if (h.dead) return 'disparu'
-  if (h.paused) return 'en vacances'
+  if (h.paused || away) return 'en vacances'
   return mood(h.forme).name
 }
 
@@ -48,16 +49,20 @@ export interface DayCell {
 /** Une case du calendrier : pleine, en partie, rattrapée, repos, aujourd'hui ou à venir. */
 export function dayCell(data: AppData, date: LocalDate): DayCell {
   const t = data.today
+  const away = isAway(data, date)
+  if (date > t && away) return { date, cls: 'vac', pct: 0, label: 'vacances prévues' }
   if (date > t) return { date, cls: 'fut', pct: 0, label: 'à venir' }
   if (date === t) {
-    const sc = dayScore(data.habits, t)
     const full = todayValue(data) >= 1
+    if (away && !full) return { date, cls: 'vac now', pct: 0, label: "aujourd'hui, en vacances" }
+    const sc = dayScore(data.habits, t, data.days)
     return { date, cls: full ? 'now ok' : 'now', pct: Math.round(sc * 100), label: `aujourd'hui, ${Math.round(sc * 100)} %` }
   }
   const h = data.days[date]
   if (!h) return { date, cls: 'none', pct: 0, label: 'pas de données' }
   if (h.recovered) return { date, cls: 'rec', pct: 100, label: 'rattrapée' }
   if (h.value >= 1) return { date, cls: 'ok', pct: 100, label: 'journée pleine' }
+  if (h.vacation) return { date, cls: 'vac', pct: 0, label: 'vacances' }
   if (h.value > 0) return { date, cls: 'part', pct: Math.round(h.value * 100), label: `${Math.round(h.value * 100)} %` }
   return { date, cls: 'none', pct: 0, label: 'repos' }
 }
@@ -107,6 +112,7 @@ export function islandItems(data: AppData): string[] {
 export function sceneView(data: AppData, slots: ReadonlyMap<string, number>): SceneView {
   const f = flameOf(data)
   const visitor = visitorToday(data)
+  const away = isAway(data, data.today)
   return {
     residents: residents(data).map((h) => {
       const m = mood(h.forme)
@@ -116,12 +122,12 @@ export function sceneView(data: AppData, slots: ReadonlyMap<string, number>): Sc
         name: h.name,
         who: h.residentName,
         color: roleOf(h.role).color,
-        dotColor: h.dead ? '#8a8494' : h.paused ? '#8fb4ff' : m.color,
-        status: h.dead ? '✝' : h.paused ? 'en vacances' : m.name,
+        dotColor: h.dead ? '#8a8494' : h.paused || away ? '#8fb4ff' : m.color,
+        status: h.dead ? '✝' : h.paused || away ? 'en vacances' : m.name,
         forme: h.forme,
         level: levelOf(h.xp),
         dead: h.dead,
-        paused: h.paused,
+        paused: h.paused || away,
         done: isDoneOn(h, data.today),
       }
     }),

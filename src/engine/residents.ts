@@ -4,7 +4,9 @@
  * « piscine 2 fois par semaine » ne compte que 2 séances, les autres jours ne pèsent pas.
  */
 import { addDays, startOfIsoWeek, daysBetween, type LocalDate } from './dates.ts'
-import type { Habit } from './model.ts'
+import type { DayRecord, Habit } from './model.ts'
+
+type Days = Record<LocalDate, DayRecord>
 
 /** Seuils de niveau, en « jours d'habitude » cumulés. */
 export const LEVELS = [0, 5, 14, 30, 50, 80] as const
@@ -44,6 +46,18 @@ export function doneBetween(h: Habit, from: LocalDate, to: LocalDate): number {
 /** Séances faites sur les 7 derniers jours (le jour donné compris). */
 export const last7 = (h: Habit, date: LocalDate): number => doneBetween(h, addDays(date, -6), date)
 
+/** Séances faites sur les 7 derniers jours vécus : les jours de vacances ne comptent pas. */
+function last7Lived(h: Habit, date: LocalDate, days: Days): number {
+  let done = 0
+  let d = date
+  for (let lived = 0; lived < 7; d = addDays(d, -1)) {
+    if (days[d]?.vacation) continue
+    lived++
+    if (isDoneOn(h, d)) done++
+  }
+  return done
+}
+
 /** L'habitant peut-il vivre aujourd'hui (ni mort, ni en pause, ni parti) ? */
 export const isActive = (h: Habit): boolean => !h.dead && !h.paused && !h.archived
 
@@ -51,9 +65,10 @@ export type ResidentChange = ['level', number] | ['up' | 'down', string] | ['dea
 
 /**
  * Un jour qui passe pour un habitant : la forme et l'expérience évoluent selon ce qui a été fait.
+ * Un jour de vacances ne fait jamais baisser la forme ; une séance faite quand même est un bonus.
  * Renvoie le nouvel état et ce qui a changé (pour la chronique).
  */
-export function stepResident(h: Habit, date: LocalDate): { habit: Habit; changes: ResidentChange[] } {
+export function stepResident(h: Habit, date: LocalDate, days: Days = {}): { habit: Habit; changes: ResidentChange[] } {
   if (!isActive(h)) return { habit: h, changes: [] }
   const done = isDoneOn(h, date)
   const n: Habit = { ...h }
@@ -62,8 +77,9 @@ export function stepResident(h: Habit, date: LocalDate): { habit: Habit; changes
     n.xp += 7 / h.timesPerWeek
     n.forme += 2
   }
-  const ratio = Math.min(1.2, last7(h, date) / h.timesPerWeek)
-  n.forme = Math.max(0, Math.min(100, n.forme + 12 * (ratio - 0.65)))
+  const ratio = Math.min(1.2, last7Lived(h, date, days) / h.timesPerWeek)
+  const drift = days[date]?.vacation ? 0 : 12 * (ratio - 0.65)
+  n.forme = Math.max(0, Math.min(100, n.forme + drift))
   const l0 = levelOf(h.xp)
   const l1 = levelOf(n.xp)
   if (l1 > l0) changes.push(['level', l1])
@@ -78,14 +94,19 @@ export function stepResident(h: Habit, date: LocalDate): { habit: Habit; changes
   return { habit: n, changes }
 }
 
-/** Attendue ce jour-là : quotidienne, ou séance encore nécessaire pour tenir le rythme de la semaine. */
-export function expectedOn(h: Habit, date: LocalDate): boolean {
+/**
+ * Attendue ce jour-là : quotidienne, ou séance encore nécessaire pour tenir le rythme de la semaine.
+ * Une semaine entamée par des vacances demande moins de séances.
+ */
+export function expectedOn(h: Habit, date: LocalDate, days: Days = {}): boolean {
   if (!isActive(h)) return false
   if (h.timesPerWeek >= 7) return true
   const monday = startOfIsoWeek(date)
   const doneBefore = date === monday ? 0 : doneBetween(h, monday, addDays(date, -1))
   const daysLeft = 7 - daysBetween(monday, date)
-  return h.timesPerWeek - doneBefore >= daysLeft
+  let away = 0
+  for (let d = monday; d < date; d = addDays(d, 1)) if (days[d]?.vacation) away++
+  return Math.ceil((h.timesPerWeek * (7 - away)) / 7) - doneBefore >= daysLeft
 }
 
 /** Séances faites cette semaine (du lundi au jour donné). */
@@ -95,14 +116,14 @@ export const doneThisWeek = (h: Habit, date: LocalDate): number => doneBetween(h
  * Part de la journée faite : les habitudes attendues, plus celles faites en bonus.
  * Un jour où rien n'est attendu compte comme plein (repos mérité) ; sans aucun habitant, rien ne compte.
  */
-export function dayScore(habits: readonly Habit[], date: LocalDate): number {
+export function dayScore(habits: readonly Habit[], date: LocalDate, days: Days = {}): number {
   const living = habits.filter(isActive)
   if (living.length === 0) return 0
   let total = 0
   let got = 0
   for (const h of living) {
     const done = isDoneOn(h, date)
-    if (expectedOn(h, date) || done) {
+    if (expectedOn(h, date, days) || done) {
       total++
       if (done) got++
     }

@@ -110,6 +110,18 @@ describe('buildDigest', () => {
     expect(lundi.habitants[0]!.fait_cette_semaine).toBe(0)
   })
 
+  it('annonce les vacances, et ne réclame rien pendant', () => {
+    const vacation = { from: '2026-12-26', to: '2027-01-04', updatedAt: '' }
+    const during = buildDigest({ ...island, vacation }, { today: '2026-12-26', syncedAt: null, pending: [] })
+    expect(during.vacances).toEqual({ du: '2026-12-26', au: '2027-01-04', en_cours: true })
+    expect(during.habitants[0]).toMatchObject({ etat: 'en pause', reste_cette_semaine: 0 })
+    const before = buildDigest({ ...island, vacation }, { today: '2026-12-25', syncedAt: null, pending: [] })
+    expect(before.vacances?.en_cours).toBe(false)
+    expect(before.habitants[0]!.etat).toBe('en forme')
+    expect(buildDigest({ ...island, vacation }, { today: '2027-01-05', syncedAt: null, pending: [] }).vacances).toBeNull()
+    expect(digest.vacances).toBeNull()
+  })
+
   it('liste les objectifs en cours et leur prochaine étape', () => {
     expect(digest.objectifs).toEqual([{ objectif_id: 'g1', objectif: 'Courir un semi', grimpeur: 'nina', etapes_franchies: 1, prochaine_etape: '10 km' }])
   })

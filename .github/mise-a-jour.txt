@@ -3,3 +3,4 @@ Relie plusieurs agents, choisis leurs droits et annule ce qu'ils ont fait
 Si l'appli plante, elle le signale toute seule et te propose de rouvrir ton île
 Relie-toi à quelqu'un avec un code, et visitez vos îles si vous le voulez
 Tu peux effacer ton compte, avec sept jours pour changer d'avis
+Pars l'esprit tranquille : un bouton met toute l'île en vacances

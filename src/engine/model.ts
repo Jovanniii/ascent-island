@@ -78,6 +78,15 @@ export interface DayRecord {
   value: number
   /** Journée rattrapée grâce à la braise. */
   recovered?: boolean
+  /** Jour de vacances : il ne casse ni la flamme ni la forme. */
+  vacation?: boolean
+}
+
+/** Vacances de toute l'île, du premier au dernier jour compris. Annulées : `to` est avant `from`. */
+export interface Vacation {
+  from: LocalDate
+  to: LocalDate
+  updatedAt: string
 }
 
 export type EventKind =
@@ -100,6 +109,8 @@ export type EventKind =
   | 'recover'
   | 'arrival'
   | 'departure'
+  | 'away'
+  | 'back'
 
 /** Une ligne de la chronique de l'île. */
 export interface ChronicleEvent {
@@ -145,6 +156,7 @@ export interface AppData {
   chronicleSeen: number
   /** Ancien grimpeur de passage au village. */
   visitor?: { date: LocalDate; goalId: Id }
+  vacation?: Vacation
   settings: Settings
 }
 

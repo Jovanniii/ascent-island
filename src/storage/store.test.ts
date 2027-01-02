@@ -40,6 +40,12 @@ describe('stockage local', () => {
     expect(parseAppData(rest)?.owned).toEqual({})
   })
 
+  it('garde les vacances lisibles, et oublie les autres', () => {
+    const vacation = { from: '2026-12-24', to: '2027-01-02', updatedAt: '2026-12-21T09:00:00Z' }
+    expect(parseAppData({ ...emptyData('2026-12-21'), vacation })?.vacation).toEqual(vacation)
+    expect(parseAppData({ ...emptyData('2026-12-21'), vacation: { ...vacation, to: 'jamais' } })).not.toHaveProperty('vacation')
+  })
+
   it("continue quand le stockage est plein", () => {
     const store = createLocalStore({ getItem: () => null, setItem: () => { throw new Error('plein') } })
     expect(() => store.save(emptyData('2026-12-21'))).not.toThrow()
