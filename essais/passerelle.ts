@@ -24,7 +24,7 @@ if (import.meta.main) Deno.serve({ port: 9000 }, async (req) => {
     if (req.method === 'OPTIONS') return new Response(null, { headers: ENTETES });
     const p = u.pathname.slice(9), c = ['POST', 'PUT'].includes(req.method) ? await req.json().catch(() => ({})) : {}, id = p.split('/')[2];
     if (p.startsWith('admin/') && req.headers.get('authorization') !== `Bearer ${await jeton({ role: 'service_role' })}`) return Response.json({ msg: 'interdit' }, { status: 403 });
-    if (p === 'admin/users') return gens((await sql`insert into auth.users (email, mot, raw_user_meta_data) values (${c.email}, ${c.password}, ${sql.json(c.user_metadata)}) returning id, email`)[0] as never);
+    if (p === 'admin/users') return gens((await sql`insert into auth.users (email, mot, raw_user_meta_data) values (${c.email}, ${c.password ?? null}, ${sql.json(c.user_metadata)}) returning id, email`)[0] as never);
     if (p === 'admin/generate_link') { const [x] = await sql`select id, email from auth.users where email = ${c.email}`; return Response.json({ ...(await gens(x as never).json()), hashed_token: `secours-${x.id}`, action_link: '', email_otp: '', redirect_to: '', verification_type: 'magiclink' }); }
     if (id) return gens((req.method === 'PUT' ? await sql`update auth.users set email = coalesce(${c.email ?? null}, email), mot = coalesce(${c.password ?? null}, mot) where id = ${id} returning id, email` : await sql`select id, email from auth.users where id = ${id}`)[0] as never);
     if (p === 'token') return avec(await ouvrir((u.searchParams.get('grant_type') === 'password' ? await sql`select id, email from auth.users where email = ${c.email} and mot = ${c.password}` : await sql`select id, email from auth.users where id::text = ${c.refresh_token}`)[0] as never));

@@ -6,8 +6,11 @@ import type { SyncOutcome } from '../../sync/syncIsland.ts'
 import { AgentAccess } from './AgentAccess.tsx'
 import { Deletion } from './Deletion.tsx'
 import { Entrance } from './Entrance.tsx'
+import { Joining } from './Joining.tsx'
 import { Partner } from './Partner.tsx'
 import { Protection } from './Protection.tsx'
+import { useAccount } from './useAccount.ts'
+import { autresApplis } from '../../socle/comptes/index.ts'
 
 function describe(outcome: SyncOutcome | null): string {
   if (!outcome) return 'Synchronisation en cours…'
@@ -31,6 +34,24 @@ export function SyncSettings() {
     )
   }
   return <AccountAndAgent />
+}
+
+/** Tout ce qui demande un compte ouvert. `known` : l'adresse de la session, celle d'un compte d'avant le compte unique. */
+function SignedIn({ known }: { known: string }) {
+  const account = useAccount()
+  const { state, problem } = account
+  return (
+    <>
+      {problem && <p className="lead" role="alert">{problem}</p>}
+      {!state && !problem && <p className="lead" role="status">Un instant…</p>}
+      {state?.etat.email && <p className="lead">Connecté : <strong>{state.etat.email}</strong>. {autresApplis(state.etat.applis)}</p>}
+      {state && !state.etat.email && <Joining account={account} known={known} />}
+      <Partner account={account} />
+      <AgentAccess />
+      {state?.etat.email && <Protection onPassword={(mot_de_passe) => account.send({ genre: 'mot_de_passe', mot_de_passe })} />}
+      <Deletion account={account} />
+    </>
+  )
 }
 
 function AccountAndAgent() {
@@ -74,9 +95,6 @@ function AccountAndAgent() {
       <div className="sec">Compte et agents</div>
       {email ? (
         <>
-          <p className="lead">
-            Connecté : <strong>{email}</strong>
-          </p>
           <p className="lead" role="status">{describe(outcome)}</p>
           <button className="row" type="button" disabled={busy} onClick={() => void act(async () => void (await syncController()?.sync()))}>
             <div><b>Synchroniser</b><span>Envoie ton île et récupère ce que tes agents ont noté</span></div><strong>⟳</strong>
@@ -84,10 +102,7 @@ function AccountAndAgent() {
           <button className="row" type="button" disabled={busy} onClick={() => void act(async () => { await signOut(); setEmail(null) })}>
             <div><b>Se déconnecter</b><span>Ton île reste sur ce téléphone</span></div><strong>›</strong>
           </button>
-          <Partner />
-          <AgentAccess />
-          <Protection />
-          <Deletion />
+          <SignedIn known={email} />
         </>
       ) : (
         <Entrance

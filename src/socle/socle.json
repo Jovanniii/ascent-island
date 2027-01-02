@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.12.0",
   "briques": [
     "expo/acces",
     "expo/comptes",
@@ -9,9 +9,9 @@
     "acces/index.ts": "71416e73ae9463185c92ee919f06c551ecb4d2623326974fc512c14461c55d95",
     "acces/mots.ts": "31b53696f560bcb27e0d6d9c7103b138fb0e4ffff8e2151bd14d87fd810144ee",
     "acces/types.ts": "bc2eaaaa9f054e7ac37b5914cf655bc1e7ce0bb99fdb43f44b58c70c34f6719d",
-    "comptes/index.ts": "3a52725c06da446bb3bdff6bc6501e7270faab6a97b2388e0bc70f738ade5b1e",
-    "comptes/mots.ts": "f58dd3a79b866d1acaca5283d5adcd383bc97499c8c8f54a3e1b572d5597f488",
-    "comptes/types.ts": "eb7b6a972ff730e242ccdfa8cfe737d9a15e3b23e4bb7c3b338a976abf5b3c36",
+    "comptes/index.ts": "2bfca8baf3122675cae84b90ae9b44649cd9daded83b0cb38c452ce00fc039fc",
+    "comptes/mots.ts": "8d882b619dc4940bda61d4a07caf16b69fb377219d4d0df05a9369f67bc8f7e2",
+    "comptes/types.ts": "d830165bad3335c8d3026148425ff6b9bd91880ea9bf1fa2fd0f35a05c5f79f5",
     "erreurs/index.ts": "f1c54de576ea75b59bdba38e3cefc0227c0332d792695722a5356cea6173b8e1",
     "verifier.mjs": "c7e8d981d0711d5180441cdebfa933405ec3ba048350d3de9661cf63aaf4a988"
   }

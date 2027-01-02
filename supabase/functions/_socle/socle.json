@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.12.0",
   "briques": [
     "serveur/acces",
     "serveur/comptes",
@@ -9,11 +9,16 @@
     "acces/index.ts": "2d0ccbdea5be528f65c2fe958de73f9e57cc2a03625e984d239319983bae55ed",
     "acces/migration.sql": "2159c76a7cc87faf2a670b1a3537dea5cc95c11ad4ab35ace7272065f9765406",
     "acces/types.ts": "bc2eaaaa9f054e7ac37b5914cf655bc1e7ce0bb99fdb43f44b58c70c34f6719d",
+    "comptes/commun/fonction.ts": "9248170be93cc059d7cd789d6b7393eaae9ce1bbd78c7b2bd1233ed6d99c9378",
+    "comptes/commun/index.ts": "9a975424c3a8bea321120d2906621da7cb5fc03c1c71015a5a56a41175d2d4a6",
+    "comptes/commun/migration.sql": "7a81e1d281d3ccd49bb033a90c91f6f04819af2fd7c5416e93d9a4427139ad99",
+    "comptes/commun/types.ts": "f15efc1c37f34b140d7a7cb32a37fc08b99a33c6d7bd76f619267bfa9772d6d6",
     "comptes/effacement.sql": "859dbf8d9ed3856b097a51475a3449829eaf1133a74a9ca8d8b8a2a722756dd7",
-    "comptes/index.ts": "fc27201f4c31e698f8525a4f42a39cc832aedb2d2e3a8e57c1f4180da4504461",
+    "comptes/index.ts": "591b6cea941a8af3a535dfbc60f52e485a3a3edb1e2f54b9e588f61a699b4d76",
     "comptes/migration.sql": "b6dfcb54dc485d9c52fffa38fc0cf6c690cdf9b80488bae62943d492d1799e89",
-    "comptes/supabase.ts": "c4c312617fefb344aab79d6d650ff2e3cb3d596bc0113061103376dc0aa48ad1",
-    "comptes/types.ts": "eb7b6a972ff730e242ccdfa8cfe737d9a15e3b23e4bb7c3b338a976abf5b3c36",
+    "comptes/supabase.ts": "45b695cf2625a8f46cc6eeafcd993a60ee8a7024ee28fd1836ca7edd1bf4e28b",
+    "comptes/types.ts": "d830165bad3335c8d3026148425ff6b9bd91880ea9bf1fa2fd0f35a05c5f79f5",
+    "comptes/unique.sql": "594f7f8e9ff6f423720b986da1a978bcd3c6b8fe2681e62f0d2ec90360708193",
     "erreurs/index.ts": "1f71768c992f1ee504b60658b7ff9bc09f01a917a1bd679f60a164693faa0656",
     "verifier.mjs": "c7e8d981d0711d5180441cdebfa933405ec3ba048350d3de9661cf63aaf4a988"
   }

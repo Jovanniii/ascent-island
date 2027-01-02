@@ -98,19 +98,22 @@ const ouvrir = (porte: string, corps: unknown): Promise<X> => fetch(`http://loca
 const MOT = 'un long secret'
 
 essai('comptes : en créer un, et rouvrir le sien avec la clé de secours', async () => {
-  egal(await demander('entrer', { genre: 'creer', prenom: 'Zoé', email: 'zoe@essai.fr', mot_de_passe: MOT }), { status: 200, jeton: '' })
+  ok((await demander('entrer', { genre: 'creer', prenom: 'Zoé', email: 'zoe@essai.fr', mot_de_passe: MOT })).jeton)
   egal((await demander('entrer', { genre: 'creer', prenom: 'Zoé', email: 'zoe@essai.fr', mot_de_passe: MOT })).status, 403)
-  const zoe = (await ouvrir('token?grant_type=password', { email: 'zoe@essai.fr', password: MOT })).access_token
+  const zoe = (await ouvrir('verify', { token_hash: (await demander('entrer', { genre: 'connecter', email: 'zoe@essai.fr', mot_de_passe: MOT })).jeton })).access_token
   egal((await compte(zoe)).prenom, 'Zoé')
   const secours = (await acces({ genre: 'secours' }, zoe)).valeur
-  egal((await ouvrir('verify', { token_hash: (await demander('entrer', { genre: 'secours', code: secours })).jeton })).user.email, 'zoe@essai.fr')
+  const rouvert = (await ouvrir('verify', { token_hash: (await demander('entrer', { genre: 'secours', code: secours })).jeton })).access_token
+  egal((await compte(rouvert)).etat.email, 'zoe@essai.fr')
   egal([(await compte('')).status, (await demander('visite', {})).status], [401, 401])
 })
 
 essai('visite : fermée par défaut, jamais sans accord, et rien de privé ne sort', async () => {
-  const zoe = (await ouvrir('token?grant_type=password', { email: 'zoe@essai.fr', password: MOT })).access_token
+  const zoe = (await ouvrir('verify', { token_hash: (await demander('entrer', { genre: 'connecter', email: 'zoe@essai.fr', mot_de_passe: MOT })).jeton })).access_token
   egal((await compte(un, { genre: 'inviter' })).erreur, 'Donne d’abord ton prénom.')
   egal((await compte(un, { genre: 'prenom', prenom: ' Un ' })).prenom, 'Un')
+  // Son compte d'avant rejoint le compte unique, avec son île.
+  egal((await compte(un, { genre: 'proteger', email: 'un@essai.fr', mot_de_passe: MOT })).etat.email, 'un@essai.fr')
   await compte(un, { genre: 'visite', ouverte: true })
   const { code } = await compte(un, { genre: 'inviter' })
   egal((await compte(zoe, { genre: 'voir', code })).de, 'Un')
@@ -145,8 +148,8 @@ essai('visite : fermée par défaut, jamais sans accord, et rien de privé ne so
   }
   await compte(zoe, { genre: 'accepter', code: (await compte(un, { genre: 'inviter' })).code })
   await compte(un, { genre: 'visite', ouverte: true })
-  await sql`insert into public.islands (user_id, data, schema_version, time_zone, revision) select u.id, i.data, i.schema_version, i.time_zone, 1 from auth.users u, public.islands i where u.email = 'zoe@essai.fr' limit 1`
-  const avant = await sql`select user_id, data, revision from public.islands where user_id <> (select id from auth.users where email = 'zoe@essai.fr')`
+  await sql`insert into public.islands (user_id, data, schema_version, time_zone, revision) select u.id, i.data, i.schema_version, i.time_zone, 1 from auth.users u, public.islands i where u.raw_user_meta_data->>'prenom' = 'Zoé' limit 1`
+  const avant = await sql`select user_id, data, revision from public.islands where user_id <> (select id from auth.users where raw_user_meta_data->>'prenom' = 'Zoé')`
   ok(Date.parse((await compte(zoe, { genre: 'effacer' })).etat.efface_le) > Date.now() + 7 * 86_400_000)
   await compte(zoe, { genre: 'garder' })
   egal([await passer(), (await compte(zoe)).etat.efface_le], [0, null])

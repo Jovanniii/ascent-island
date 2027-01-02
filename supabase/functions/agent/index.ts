@@ -34,14 +34,30 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 const VERSION = '1.1.0'
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { max: 2, idle_timeout: 20, prepare: false })
 const acces = creerAcces({ sql, schema: 'prive', role: 'ascent_appli', version: VERSION })
+/** Sans session gardée : sert seulement à essayer le mot de passe d'un compte d'avant le compte unique. */
+const essayer = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY') ?? 'aucune', { auth: { persistSession: false, autoRefreshToken: false } })
+const { naitre, ...sessions } = portes(db, essayer)
+/** Une personne naît à sa première visite, avec le prénom de son compte. */
+const inscrire = (id: string, prenom: string) => acces.base((t) => t`insert into prive.personnes (id, prenom) values (${id}, ${prenom}) on conflict do nothing`)
 const comptes = creerComptes({
-  sql, base: acces.base, schema: 'prive', Refus,
+  sql, base: acces.base, schema: 'prive', appli: 'ascent', Refus, lireCode: acces.lireCode,
+  // Le compte unique vit dans l'autre base de Victor, avec ses autres applis. Une adresse publique, sans secret.
+  adresse: Deno.env.get('COMPTE_ADRESSE') ?? 'https://vgsikibahlnltjxolsby.supabase.co/functions/v1/compte',
   supabase: {
-    ...portes(db, Refus, (email) => acces.base(async (t) => (await t`select prive.adresse_prise(${email}) as oui`)[0]!.oui)),
-    lireCode: acces.lireCode,
+    ...sessions,
+    naitre: async (compte, prenom) => {
+      const id = await naitre(compte, prenom)
+      await inscrire(id, prenom)
+      return id
+    },
+    ancien: async (email, mot) => {
+      const id = await sessions.ancien(email, mot)
+      if (id) await inscrire(id, '')
+      return id
+    },
   },
   autre: async (t, p) =>
-    (await t<{ prenom: string }[]>`select b.prenom from prive.personnes a join prive.personnes b on b.id = a.lien where a.id = ${p}`)[0] ?? null,
+    (await t<{ id: string; prenom: string }[]>`select b.id, b.prenom from prive.personnes a join prive.personnes b on b.id = a.lien where a.id = ${p}`)[0] ?? null,
 })
 
 const REGLES = `Ascent est l'appli d'habitudes, de tâches et d'objectifs de Victor, mise en scène sur une île montagneuse vivante. Toi, l'agent, tu l'aides à s'y tenir ; la discussion se passe dans ton chat.
@@ -238,7 +254,9 @@ async function appli(porte: string, req: Request) {
   if (req.method === 'OPTIONS') return new Response(null, { headers: ENTETES })
   if (req.method !== 'POST') return json({ erreur: 'Introuvable' }, 404)
   const corps = await req.json().catch(() => null)
-  // L'appli se connecte ensuite elle-même ; la clé de secours rend de quoi ouvrir la session.
+  // La fonction « compte » dit qu'il y a du nouveau : on va relire.
+  if (porte === 'rapprocher') return json(await comptes.rapprocher(corps?.compte_id))
+  // L'appli ouvre ensuite sa session avec ce jeton.
   if (porte === 'entrer') return json({ jeton: await comptes.entrer(corps) })
   const { data } = await db.auth.getUser(req.headers.get('authorization')?.replace(/^Bearer /i, '') || 'aucun')
   if (!data.user) return json({ erreur: 'Ce compte n’est plus connecté.' }, 401)
@@ -247,11 +265,12 @@ async function appli(porte: string, req: Request) {
   if (porte === 'acces') {
     const q = parCompte(moi)
     const r = action ? await acces.agir(q, action) : {}
+    if (action?.genre === 'secours') await comptes.secours(moi, (r as { valeur: string }).valeur)
     return json({ ...r, etat: await acces.etat(q) })
   }
   if (porte === 'visite') return await visiter(moi)
   const prenom = typeof data.user.user_metadata?.prenom === 'string' ? data.user.user_metadata.prenom.trim().slice(0, 40) : ''
-  await acces.base((t) => t`insert into prive.personnes (id, prenom) values (${moi}, ${prenom}) on conflict do nothing`)
+  await inscrire(moi, prenom)
   return json(await regler(moi, action))
 }
 
@@ -287,7 +306,7 @@ async function visiter(moi: string) {
 Deno.serve(async (req) => {
   const chemin = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? ''
   try {
-    if (['acces', 'compte', 'entrer', 'visite'].includes(chemin)) return await appli(chemin, req)
+    if (['acces', 'compte', 'entrer', 'rapprocher', 'visite'].includes(chemin)) return await appli(chemin, req)
     const q = await acces.quiEst(chemin, 'agent')
     if (!q) return new Response('Introuvable', { status: 404 })
     await acces.noterLecture(q, req)
