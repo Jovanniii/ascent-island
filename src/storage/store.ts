@@ -3,6 +3,7 @@
  * Aujourd'hui le téléphone (localStorage) ; demain la synchronisation Supabase s'y branche
  * grâce à `subscribe`, appelé après chaque sauvegarde.
  */
+import { isLocalDate } from '../engine/dates.ts'
 import { SCHEMA_VERSION, type AppData } from '../engine/model.ts'
 
 export interface Store {
@@ -21,8 +22,12 @@ export function parseAppData(value: unknown): AppData | null {
   if (d.schemaVersion !== SCHEMA_VERSION) return null
   if (typeof d.today !== 'string' || !Array.isArray(d.habits) || !Array.isArray(d.goals) || !Array.isArray(d.tasks)) return null
   if (!Array.isArray(d.chronicle) || typeof d.days !== 'object' || d.days === null) return null
+  const { vacation: v, ...rest } = d
+  // Des dates illisibles ne doivent pas figer l'île.
+  const vacation = v && isLocalDate(v.from) && isLocalDate(v.to) && typeof v.updatedAt === 'string' ? { vacation: v } : {}
   return {
-    ...d,
+    ...rest,
+    ...vacation,
     recoveredWeeks: d.recoveredWeeks ?? [],
     owned: d.owned ?? {},
     bank: d.bank ?? 0,

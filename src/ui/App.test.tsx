@@ -45,6 +45,19 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /Valider l'étape suivante de Courir un semi : Camp 1/ })).toBeTruthy()
   })
 
+  it("met toute l'île en vacances, puis rentre", () => {
+    const store = memoryStore()
+    render(<App store={store} demo />)
+    fireEvent.click(screen.getByRole('button', { name: 'Les habitants et les réglages' }))
+    fireEvent.click(screen.getByRole('button', { name: /Mettre toute l'île en vacances/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Partir en vacances' }))
+    expect(screen.getByRole('button', { name: /Cuisiner maison.*en vacances, pas attendue/ })).toBeTruthy()
+    expect(store.load()?.vacation).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /En vacances jusqu'au/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Je suis rentré' }))
+    expect(screen.queryByRole('button', { name: /En vacances jusqu'au/ })).toBeNull()
+  })
+
   it("ouvre l'île de démonstration avec ses habitants", () => {
     render(<App store={memoryStore()} demo />)
     expect(screen.getByText('Île de démonstration')).toBeTruthy()

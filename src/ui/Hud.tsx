@@ -4,10 +4,11 @@ import { bestStreak, FULL, formatDays } from '../engine/day.ts'
 import { activeGoals, openTasks, residents } from '../engine/model.ts'
 import { dayScore, expectedOn, isDoneOn, mood } from '../engine/residents.ts'
 import { todayValue } from '../engine/world.ts'
+import { currentVacation, isAway } from '../engine/vacation.ts'
 import { available, FEST_GAUGE_FULL, freeRoles, isSoldOut } from '../engine/actions.ts'
 import * as C from './commands.ts'
 import { useApi } from './context.ts'
-import { dayCell, flameOf, longDate, residentStatus, visibleGoals, weekDays, weekdayLetter } from './derive.ts'
+import { dayCell, flameOf, longDate, residentStatus, shortDate, visibleGoals, weekDays, weekdayLetter } from './derive.ts'
 
 export function FlameIcon({ state, size = 34 }: { state: 'feu' | 'braise' | 'eteint'; size?: number }) {
   const c = state === 'feu' ? ['#ffe08a', '#ff8a3d'] : state === 'braise' ? ['#ff9a5a', '#c2412a'] : ['#e6e0ee', '#a49cb4']
@@ -47,7 +48,9 @@ export function Hud() {
   const { data } = api
   const f = flameOf(data)
   const best = Math.max(bestStreak(data.days), f.streak)
-  const sc = dayScore(data.habits, data.today)
+  const sc = dayScore(data.habits, data.today, data.days)
+  const vacation = currentVacation(data)
+  const away = isAway(data, data.today)
   const full = todayValue(data) >= 1
   const word = f.state === 'braise' ? 'sous la braise' : f.streak > 1 ? 'jours de suite' : f.streak === 1 ? 'jour' : 'à allumer'
   const unread = data.chronicle.length - data.chronicleSeen
@@ -72,6 +75,11 @@ export function Hud() {
           {weekDays(data).map((d) => <DayDot key={d} date={d} />)}
         </div>
         <div className="goals">
+          {vacation && (
+            <button className="gp vac" onClick={() => api.open({ kind: 'vacation' })}>
+              🏖 {away ? `En vacances jusqu'au ${shortDate(vacation.to)}` : `Vacances dès le ${shortDate(vacation.from)}`}
+            </button>
+          )}
           {goals.map((g) => {
             const c = climberOf(g.climber)
             const fin = !!g.completedOn
@@ -96,13 +104,13 @@ export function Hud() {
         </div>
       </div>
       <div className="side">
-        <button className="ring" onClick={() => api.open({ kind: 'day' })} aria-label={`Journée faite à ${Math.round(sc * 100)} %, pleine à 80 %`}>
+        <button className="ring" onClick={() => api.open({ kind: 'day' })} aria-label={away && !full ? "L'île est en vacances" : `Journée faite à ${Math.round(sc * 100)} %, pleine à 80 %`}>
           <svg viewBox="0 0 64 64">
             <circle cx="32" cy="32" r="27" fill="rgba(30,40,80,.4)" stroke="rgba(255,255,255,.25)" strokeWidth="6" />
-            <circle cx="32" cy="32" r="27" fill="none" stroke={full ? '#7be0a0' : '#ffd46b'} strokeWidth="6" strokeLinecap="round" strokeDasharray="169.6"
-              strokeDashoffset={169.6 * (1 - Math.min(1, sc / FULL))} style={{ transition: 'stroke-dashoffset .6s cubic-bezier(.3,1.3,.5,1),stroke .3s' }} />
+            <circle cx="32" cy="32" r="27" fill="none" stroke={full ? '#7be0a0' : away ? '#8fb4ff' : '#ffd46b'} strokeWidth="6" strokeLinecap="round" strokeDasharray="169.6"
+              strokeDashoffset={169.6 * (1 - (away && !full ? 0 : Math.min(1, sc / FULL)))} style={{ transition: 'stroke-dashoffset .6s cubic-bezier(.3,1.3,.5,1),stroke .3s' }} />
           </svg>
-          <span>{full ? <b>✓<em>pleine</em></b> : <b>{Math.round(sc * 100)}<small>{'\u202f'}%</small><em>journée</em></b>}</span>
+          <span>{full ? <b>✓<em>pleine</em></b> : away ? <b>🏖<em>vacances</em></b> : <b>{Math.round(sc * 100)}<small>{'\u202f'}%</small><em>journée</em></b>}</span>
         </button>
         <button className="snd" onClick={() => scene()?.home()} aria-label="Revenir au village">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 3 2 11.5h3V20h5v-5h4v5h5v-8.5h3z" /></svg>
@@ -127,6 +135,7 @@ export function BottomBar() {
   const { data } = api
   const list = residents(data)
   const canAdd = freeRoles(data).length > 0
+  const away = isAway(data, data.today)
   const tiles = list.length + (canAdd ? 1 : 0)
   const open = openTasks(data)
   const storms = open.filter((t) => t.urgent).length
@@ -143,9 +152,9 @@ export function BottomBar() {
         {list.map((h) => {
           const r = roleOf(h.role)
           const done = isDoneOn(h, data.today)
-          const ex = expectedOn(h, data.today)
+          const ex = !away && expectedOn(h, data.today, data.days)
           const m = mood(h.forme)
-          const st = residentStatus(h)
+          const st = residentStatus(h, away)
           return (
             <button key={h.id} className={`hb ${done ? 'done' : ''} ${h.dead ? 'dead' : ''}`} aria-pressed={done}
               onClick={() => C.toggleHabit(api, h.id)}

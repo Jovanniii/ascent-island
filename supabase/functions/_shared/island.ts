@@ -90,6 +90,7 @@ interface IslandLike {
   tasks?: unknown
   days?: unknown
   chronicle?: unknown
+  vacation?: unknown
 }
 
 type Obj = Record<string, unknown>
@@ -123,9 +124,19 @@ export function isDateInWindow(date: string, today: string): boolean {
   return DATE_PATTERN.test(date) && date <= today && date >= addDays(today, -LIMITS.pastDays)
 }
 
+/** Vacances de toute l'île qui ne sont pas finies ce jour-là. */
+function vacationOf(data: IslandLike, today: string): IslandDigest['vacances'] {
+  const v = data.vacation && typeof data.vacation === 'object' ? (data.vacation as Obj) : {}
+  const du = str(v.from)
+  const au = str(v.to)
+  return du && au && du <= au && au >= today ? { du, au, en_cours: du <= today } : null
+}
+
 export interface IslandDigest {
   aujourdhui: string
   derniere_synchro: string | null
+  /** Vacances de toute l'île, en cours ou à venir : rien n'est attendu entre ces dates. */
+  vacances: { du: string; au: string; en_cours: boolean } | null
   habitants: {
     habitude_id: string
     habitude: string
@@ -165,6 +176,7 @@ export function buildDigest(
   opts: { today: string; syncedAt: string | null; pending: StoredAgentAction[]; chronicleLimit?: number },
 ): IslandDigest {
   const { today } = opts
+  const vacances = vacationOf(data, today)
   const monday = mondayOf(today)
   const habits = asArray(data.habits).filter((h) => h.archived !== true)
   const habitName = new Map(asArray(data.habits).map((h) => [str(h.id), str(h.residentName) ?? str(h.name) ?? '']))
@@ -177,7 +189,7 @@ export function buildDigest(
     const timesPerWeek = num(h.timesPerWeek) ?? 7
     const thisWeek = done.filter((d) => d >= monday && d <= today).length
     const etat: IslandDigest['habitants'][number]['etat'] =
-      h.dead === true ? 'mort' : h.paused === true ? 'en pause' : forme === null || forme >= 60 ? 'en forme' : forme >= 30 ? 'fragile' : 'au plus mal'
+      h.dead === true ? 'mort' : h.paused === true || vacances?.en_cours ? 'en pause' : forme === null || forme >= 60 ? 'en forme' : forme >= 30 ? 'fragile' : 'au plus mal'
     const last = done.filter((d) => d <= today).sort().at(-1) ?? null
     return {
       habitude_id: str(h.id) ?? '',
@@ -189,7 +201,7 @@ export function buildDigest(
       etat,
       fait_aujourdhui: done.includes(today),
       fait_cette_semaine: thisWeek,
-      reste_cette_semaine: Math.max(0, timesPerWeek - thisWeek),
+      reste_cette_semaine: vacances?.en_cours ? 0 : Math.max(0, timesPerWeek - thisWeek),
       dernier_jour_fait: last,
     }
   })
@@ -236,6 +248,7 @@ export function buildDigest(
   return {
     aujourdhui: today,
     derniere_synchro: opts.syncedAt,
+    vacances,
     habitants,
     objectifs,
     taches,
@@ -291,14 +304,16 @@ const GOAL_KEYS = ['id', 'name', 'climber', 'months', 'reached', 'rewards', 'cre
 /**
  * Ce que voit un visiteur : une île au même format (AppData), réduite à ce qui la dessine.
  * Liste blanche : un champ ajouté plus tard au modèle reste privé tant qu'il n'est pas ajouté ici.
+ * L'île en vacances se voit le jour même, mais les dates prévues restent privées.
  * Le nom des tâches, celui des étapes, la chronique et la réserve de jours ne sortent jamais.
  */
 export function guestView(data: Entry): Entry {
+  const away = vacationOf(data, str(data.today) ?? '')?.en_cours === true
   return {
     ...pick(data, ['schemaVersion', 'today', 'days', 'recoveredWeeks', 'owned', 'visitor']),
     habits: entries(data.habits)
       .filter((h) => !h.archived)
-      .map((h) => ({ ...pick(h, HABIT_KEYS), doneDates: Array.isArray(h.doneDates) ? h.doneDates.slice(-31) : [] })),
+      .map((h) => ({ ...pick(h, HABIT_KEYS), ...(away ? { paused: true } : {}), doneDates: Array.isArray(h.doneDates) ? h.doneDates.slice(-31) : [] })),
     goals: entries(data.goals).map((g) => ({ ...pick(g, GOAL_KEYS), milestones: ['', '', '', ''] })),
     tasks: entries(data.tasks)
       .filter((t) => !t.doneOn)

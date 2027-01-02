@@ -32,4 +32,13 @@ describe("l'île montrée à un visiteur", () => {
   it('supporte une île incomplète', () => {
     expect(guestView({ habits: [{ id: 'h' }, null], tasks: 'x' })).toMatchObject({ habits: [{ id: 'h', doneDates: [] }], goals: [], tasks: [] })
   })
+
+  it("montre l'île en vacances, sans donner les dates", () => {
+    const vacation = { from: '2026-12-26', to: '2027-01-04', updatedAt: '' }
+    const seen = guestView({ ...demo, vacation })
+    expect((seen.habits as { paused: boolean }[]).every((h) => h.paused)).toBe(true)
+    expect(JSON.stringify(seen)).not.toContain('2027-01-04')
+    const planned = guestView({ ...demo, vacation: { ...vacation, from: '2026-12-30' } })
+    expect((planned.habits as { paused: boolean }[]).some((h) => h.paused)).toBe(false)
+  })
 })

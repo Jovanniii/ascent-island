@@ -56,7 +56,7 @@ export async function syncNow(deps: SyncDeps): Promise<SyncOutcome> {
       else if (!local) data = remote.data
       else if (remote.revision === known.revision) data = local
       else if (!known.dirty) data = remote.data
-      else data = mergeIslands(local, remote.data)
+      else data = mergeIslands(local, remote.data, ctx)
 
       const pending = await cloud.pendingActions()
       const { data: next, results } = applyAgentActions(data, pending, ctx)

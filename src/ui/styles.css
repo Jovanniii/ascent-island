@@ -177,6 +177,10 @@ a.row{color:inherit;text-decoration:none}
 .toast.on{pointer-events:auto}
 #root{width:100%;display:flex;justify-content:center}
 
+.week i.vac,.cal i.vac,.legend i.vac,.av.vac{background:rgba(143,180,255,.4)}.week i.vac,.cal i.vac,.legend i.vac{border-color:#8fb4ff}.week i.vac.now,.cal i.vac.now{border-color:#fff}
+.goals .gp.vac{padding:4px 14px;color:#fff;min-height:44px;border-color:#8fb4ff}
+.field input[type=date]{font:700 16px Nunito,sans-serif;min-height:48px;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;padding:0 14px;color-scheme:dark;width:100%}
+
 /* Compte et Dot */
 .sync-settings .field input[type=email],.sync-settings .field input[type=password]{font:700 16px Nunito,sans-serif;min-height:48px;border-radius:14px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;padding:0 14px}
 .sync-settings .row{margin-bottom:6px}

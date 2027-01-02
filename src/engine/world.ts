@@ -9,13 +9,19 @@ import type { AppData, ChronicleEvent, Context, Habit } from './model.ts'
 import { finishedGoals } from './model.ts'
 import { dayScore, isActive, isDoneOn, stepResident, tierOf } from './residents.ts'
 import { hashSeed, pickIndex, seededRng } from './random.ts'
+import { isAway, vacationNews } from './vacation.ts'
 import { CALM, CROSS, fill, ROLE_STORIES, WORLD } from './stories.ts'
 
 /** La chronique garde ses 600 derniers événements. */
 export const CHRONICLE_LIMIT = 600
 
 /** Valeur de la journée en cours (0 à 1). */
-export const todayValue = (data: AppData): number => dayValue(dayScore(data.habits, data.today))
+export function todayValue(data: AppData): number {
+  const value = dayValue(dayScore(data.habits, data.today, data.days))
+  if (!isAway(data, data.today)) return value
+  // En vacances, rien n'est attendu : seule une journée vraiment faite, et pleine, compte.
+  return value >= 1 && data.habits.some((h) => isActive(h) && isDoneOn(h, data.today)) ? 1 : 0
+}
 
 export function appendEvents(data: AppData, events: ChronicleEvent[]): AppData {
   if (events.length === 0) return data
@@ -35,20 +41,23 @@ export function endDay(data: AppData, ctx: Pick<Context, 'newId' | 'now'>): AppD
   const events: ChronicleEvent[] = []
   const ev = (e: Omit<ChronicleEvent, 'id' | 'date'>) => events.push({ id: ctx.newId(), date: d, ...e })
 
-  const value = dayValue(dayScore(data.habits, d))
+  const away = isAway(data, d)
+  const value = todayValue(data)
   const hasResidents = data.habits.some(isActive)
-  const days = hasResidents ? { ...data.days, [d]: { value } } : data.days
+  const days = hasResidents || (away && data.habits.length > 0)
+    ? { ...data.days, [d]: { value, ...(away ? { vacation: true } : {}) } }
+    : data.days
   const festGauge = value >= 1 && hasResidents ? Math.min(5, data.festGauge + 1) : data.festGauge
 
   const habits: Habit[] = data.habits.map((h) => {
     if (!isActive(h)) return h
-    const { habit: nh, changes } = stepResident(h, d)
+    const { habit: nh, changes } = stepResident(h, d, days)
     const done = isDoneOn(h, d)
     for (const c of changes) {
       if (c[0] === 'level') ev({ kind: 'level', habitId: h.id, variant: c[1] })
       if (c[0] === 'death') ev({ kind: 'death', habitId: h.id })
     }
-    if (!nh.dead) {
+    if (!nh.dead && !away) {
       const stories = ROLE_STORIES[h.role]
       const tier = tierOf(nh.forme)
       if (done && r() < 0.4) ev({ kind: 'good', habitId: h.id, variant: pickIndex(stories.good.length, r) })
@@ -63,7 +72,7 @@ export function endDay(data: AppData, ctx: Pick<Context, 'newId' | 'now'>): AppD
     return { ...nh, updatedAt: nh === h ? h.updatedAt : ctx.now }
   })
 
-  if (r() < 0.3) {
+  if (!away && r() < 0.3) {
     const k = pickIndex(WORLD.length, r)
     const h = habits.find((x) => x.role === WORLD[k]!.role && isActive(x))
     if (h) ev({ kind: 'world', habitId: h.id, variant: k, ok: h.forme >= 50 })
@@ -76,7 +85,9 @@ export function endDay(data: AppData, ctx: Pick<Context, 'newId' | 'now'>): AppD
     visitor = { date: addDays(d, 1), goalId: g.id }
   }
   const dayHasNews = events.length > 0 || data.chronicle.some((e) => e.date === d)
-  if (!dayHasNews) ev({ kind: 'calm', variant: pickIndex(CALM.length, r) })
+  if (!dayHasNews && !away) ev({ kind: 'calm', variant: pickIndex(CALM.length, r) })
+
+  events.push(...vacationNews(away, isAway(data, addDays(d, 1)), addDays(d, 1), ctx))
 
   return appendEvents(
     { ...data, habits, days, bank: data.bank + (hasResidents ? value : 0), festGauge, visitor, today: addDays(d, 1) },
@@ -151,6 +162,10 @@ export function storyText(e: ChronicleEvent, data: AppData): string {
       const c = climberOf(goal.climber)
       return `${c.name} a mené la cordée au sommet de « ${goal.name} ». ${c.feminine ? 'Elle' : 'Il'} range sa corde et part vers d'autres montagnes. Son histoire est au refuge.`
     }
+    case 'away':
+      return "Toute l'île part en vacances. Les maisons attendent leur retour, la flamme aussi."
+    case 'back':
+      return 'Tout le monde est rentré de vacances, reposé et bronzé.'
     case 'recover':
       return 'Hier est rattrapé : la flamme du village repart.'
   }
@@ -159,7 +174,7 @@ export function storyText(e: ChronicleEvent, data: AppData): string {
 /** Couleur de la ligne : bonne nouvelle, mauvaise, ou décès. */
 export function storyTone(e: ChronicleEvent): 'up' | 'down' | 'dead' | '' {
   switch (e.kind) {
-    case 'good': case 'level': case 'revive': case 'fest': case 'upgrade': case 'goal': case 'resume': case 'recover': case 'arrival':
+    case 'good': case 'level': case 'revive': case 'fest': case 'upgrade': case 'goal': case 'resume': case 'recover': case 'arrival': case 'back':
       return 'up'
     case 'bad': case 'worse': case 'cross': case 'departure':
       return 'down'

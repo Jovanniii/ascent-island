@@ -13,12 +13,15 @@ export const dayValue = (score: number): number => (score >= FULL - 1e-9 ? 1 : M
 /** Une journée compte pour la flamme si elle est pleine ou rattrapée. */
 export const isOk = (d: DayRecord | undefined): boolean => !!d && (d.value >= 1 || !!d.recovered)
 
+/** Vacances sans journée pleine : la série passe par-dessus, sans grandir ni casser. */
+const isSkipped = (d: DayRecord | undefined): boolean => !!d?.vacation && !isOk(d)
+
 /** Longueur de la série qui se termine le jour donné. */
 export function streakEnding(days: Record<LocalDate, DayRecord>, date: LocalDate): number {
   let n = 0
   let d = date
-  while (isOk(days[d])) {
-    n++
+  while (isOk(days[d]) || isSkipped(days[d])) {
+    if (isOk(days[d])) n++
     d = addDays(d, -1)
   }
   return n
@@ -29,7 +32,9 @@ export function bestStreak(days: Record<LocalDate, DayRecord>): number {
   let run = 0
   let prev: LocalDate | null = null
   for (const d of Object.keys(days).sort()) {
-    run = !isOk(days[d]) ? 0 : prev !== null && addDays(prev, 1) === d ? run + 1 : 1
+    if (prev === null || addDays(prev, 1) !== d) run = 0
+    if (isOk(days[d])) run++
+    else if (!isSkipped(days[d])) run = 0
     best = Math.max(best, run)
     prev = d
   }
@@ -54,7 +59,9 @@ export function flameState(
   todayValue: number,
   recoveredWeeks: readonly LocalDate[],
 ): FlameState {
-  const yesterday = addDays(today, -1)
+  // « Hier » est le dernier jour vécu : on retrouve sa flamme en rentrant de vacances.
+  let yesterday = addDays(today, -1)
+  while (isSkipped(days[yesterday])) yesterday = addDays(yesterday, -1)
   const full = todayValue >= 1
   if (isOk(days[yesterday])) {
     return { state: 'feu', streak: streakEnding(days, yesterday) + (full ? 1 : 0), canRecover: false }

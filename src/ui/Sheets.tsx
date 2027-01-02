@@ -9,12 +9,14 @@ import { dayScore, doneThisWeek, expectedOn, isDoneOn, last7, levelOf, mood, xpT
 import { hashSeed, seededRng } from '../engine/random.ts'
 import { fill, ROLE_STORIES } from '../engine/stories.ts'
 import { endDay, storyText, storyTone } from '../engine/world.ts'
+import { currentVacation, isAway } from '../engine/vacation.ts'
 import * as C from './commands.ts'
 import { useApi, type SheetState } from './context.ts'
 import { flameOf, longDate, monthDays, residentStatus, rhythmLabel, shortDate, WEEK_LETTERS } from './derive.ts'
 import { DayDot } from './Hud.tsx'
 import { GoalForm, HabitForm, TaskForm } from './Forms.tsx'
 import { Settings } from './Settings.tsx'
+import { VacationForm } from './VacationForm.tsx'
 
 const Bar = ({ f, c }: { f: number; c: string }) => <u className="bar" style={{ '--f': `${f}%`, '--c': c } as React.CSSProperties} />
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
@@ -47,6 +49,7 @@ function render(s: SheetState): { title: string; body: ReactNode } {
     case 'day': return { title: 'Ta journée', body: <Day /> }
     case 'shop': return { title: 'Boutique', body: <Shop /> }
     case 'bonus': return { title: 'Fête du village', body: <Bonus /> }
+    case 'vacation': return { title: "Vacances de l'île", body: <VacationForm /> }
     case 'tasks': return { title: 'Tâches', body: <Tasks /> }
   }
 }
@@ -62,6 +65,7 @@ function Resident({ id }: { id: string }) {
   const level = levelOf(h.xp)
   const toNext = xpToNextLevel(h.xp)
   const week = last7(h, data.today)
+  const away = !h.dead && isAway(data, data.today)
   const news = data.chronicle.filter((e) => e.habitId === id || e.otherHabitId === id).slice(-5).reverse()
   const il = r.feminine ? 'elle' : 'il'
   return (
@@ -76,11 +80,12 @@ function Resident({ id }: { id: string }) {
       </div>
       <p className="lead">
         {h.dead ? `${h.residentName} n'est plus là depuis le ${shortDate(h.deadOn ?? data.today)}. Sa maison est fermée.`
+          : away ? `${h.residentName} est en vacances avec toute l'île, jusqu'au ${shortDate(data.vacation!.to)}.`
           : h.paused ? `${h.residentName} est en vacances : ton habitude est en pause, rien ne bouge pour ${r.feminine ? 'elle' : 'lui'}.`
             : `${h.residentName} vit au rythme de ton habitude « ${h.name} ». Plus tu es régulier, mieux ${il} se porte.`}
       </p>
       <div className="row"><div>
-        <b>{h.dead ? 'Disparu' : h.paused ? 'En vacances' : cap(m.name)}</b>
+        <b>{h.dead ? 'Disparu' : h.paused || away ? 'En vacances' : cap(m.name)}</b>
         <span>forme {Math.round(h.forme)} sur 100 · {week} séance{week > 1 ? 's' : ''} sur {h.timesPerWeek} ces 7 derniers jours</span>
         <Bar f={h.dead ? 0 : h.forme} c={m.color} />
       </div></div>
@@ -122,9 +127,21 @@ function People() {
   const { data } = api
   const list = residents(data)
   const alumni = finishedGoals(data)
+  const vacation = currentVacation(data)
+  const away = isAway(data, data.today)
   return (
     <>
       <p className="lead">Chaque habitude fait vivre un habitant. Régulier, il prospère et son domaine grandit tout seul. Irrégulier, il décline, jusqu'à pouvoir disparaître. La vie est dure sur l'île.</p>
+      {list.length > 0 && (
+        <button className="row" onClick={() => api.open({ kind: 'vacation' })}>
+          <i className="av vac" aria-hidden="true">🏖</i>
+          <div>
+            <b>{vacation ? "L'île en vacances" : "Mettre toute l'île en vacances"}</b>
+            <span>{vacation ? `Du ${shortDate(vacation.from)} au ${shortDate(vacation.to)}` : 'Tu pars ? Personne ne dépérit, ta flamme attend'}</span>
+          </div>
+          <strong>›</strong>
+        </button>
+      )}
       {list.map((h) => {
         const m = mood(h.forme)
         return (
@@ -132,7 +149,7 @@ function People() {
             <i className="av" style={{ background: roleOf(h.role).color }}>{h.residentName[0]}</i>
             <div>
               <b>{h.residentName}, {roleOf(h.role).job}</b>
-              <span>{h.name} · {rhythmLabel(h.timesPerWeek)} · {residentStatus(h)} · niveau {levelOf(h.xp)}</span>
+              <span>{h.name} · {rhythmLabel(h.timesPerWeek)} · {residentStatus(h, away)} · niveau {levelOf(h.xp)}</span>
               <Bar f={h.dead ? 0 : h.forme} c={m.color} />
             </div>
             <strong>›</strong>
@@ -199,7 +216,7 @@ function DemoTime() {
       if (mode !== '1' || k > 0) {
         for (const h of residents(d)) {
           if (mode === 'abs' || h.dead || h.paused) continue
-          const base = expectedOn(h, d.today) ? 1 : (h.timesPerWeek / 7) * 0.3
+          const base = expectedOn(h, d.today, d.days) ? 1 : (h.timesPerWeek / 7) * 0.3
           if (r() < (mode === 'reg' ? base * 0.96 : base * 0.4)) d = A.setHabitDone(d, h.id, d.today, true, ctx)
         }
       }
@@ -320,7 +337,7 @@ function Flame() {
         {WEEK_LETTERS.map((L, i) => <em key={i}>{L}</em>)}
         {monthDays(data).map((d) => <DayDot key={d} date={d} big />)}
       </div>
-      <div className="legend"><span><i className="ok" />pleine</span><span><i className="part" style={{ '--p': '50%' } as React.CSSProperties} />en partie</span><span><i className="rec" />rattrapée</span><span><i className="none" />repos</span></div>
+      <div className="legend"><span><i className="ok" />pleine</span><span><i className="part" style={{ '--p': '50%' } as React.CSSProperties} />en partie</span><span><i className="rec" />rattrapée</span><span><i className="vac" />vacances</span><span><i className="none" />repos</span></div>
       <div className="row"><div><b>Record</b><span>ta plus longue série</span></div><strong>{best}</strong></div>
     </>
   )
@@ -329,12 +346,14 @@ function Flame() {
 function Day() {
   const api = useApi()
   const { data } = api
-  const sc = dayScore(data.habits, data.today)
+  const sc = dayScore(data.habits, data.today, data.days)
+  const away = isAway(data, data.today)
   return (
     <>
-      <p className="lead"><strong>{Math.round(sc * 100)} %</strong> · Ta journée est pleine à 80 % des habitudes attendues aujourd'hui. Une habitude à 2 fois par semaine n'est attendue que si tu en as besoin pour tenir ton rythme ; sinon, la faire compte en bonus.</p>
+      {away && <p className="lead"><strong>L'île est en vacances.</strong> Rien n'est attendu aujourd'hui ; une habitude faite quand même compte en bonus.</p>}
+      {!away && <p className="lead"><strong>{Math.round(sc * 100)} %</strong> · Ta journée est pleine à 80 % des habitudes attendues aujourd'hui. Une habitude à 2 fois par semaine n'est attendue que si tu en as besoin pour tenir ton rythme ; sinon, la faire compte en bonus.</p>}
       {residents(data).map((h) => {
-        const ex = expectedOn(h, data.today)
+        const ex = !away && expectedOn(h, data.today, data.days)
         const done = isDoneOn(h, data.today)
         return (
           <button className={`row check ${done ? 'done' : ''}`} key={h.id} onClick={() => C.toggleHabit(api, h.id)} aria-pressed={done}>

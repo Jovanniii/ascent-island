@@ -12,7 +12,7 @@ export type SheetState =
   | { kind: 'goalForm'; id?: string }
   | { kind: 'taskForm'; id?: string }
   | { kind: 'chronicle'; since?: number }
-  | { kind: 'people' | 'refuge' | 'flame' | 'day' | 'shop' | 'bonus' | 'tasks' }
+  | { kind: 'people' | 'refuge' | 'flame' | 'day' | 'shop' | 'bonus' | 'tasks' | 'vacation' }
 
 export interface Toast {
   text: string
